@@ -1,0 +1,47 @@
+# Builds the MxKahoot backend + frontend images and pushes them to the
+# project's GitLab Container Registry. Deploy is manual (pull & run on a host
+# that can reach the registry) — see DEPLOY.md.
+#
+# Requires the GitLab Container Registry enabled for the project.
+# Set CI/CD variables VITE_API_URL and VITE_WS_URL (the PUBLIC backend URLs the
+# browser will use) before running — they're baked into the frontend at build time.
+
+stages:
+  - build
+
+variables:
+  DOCKER_TLS_CERTDIR: "/certs"
+
+.docker-base:
+  image: docker:27-cli
+  services:
+    - docker:27-dind
+  before_script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+
+build-backend:
+  extends: .docker-base
+  stage: build
+  script:
+    - docker build -t "$CI_REGISTRY_IMAGE/backend:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE/backend:latest" ./backend
+    - docker push "$CI_REGISTRY_IMAGE/backend:$CI_COMMIT_SHORT_SHA"
+    - docker push "$CI_REGISTRY_IMAGE/backend:latest"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+
+build-web:
+  extends: .docker-base
+  stage: build
+  script:
+    - >
+      docker build
+      --build-arg VITE_API_URL="$VITE_API_URL"
+      --build-arg VITE_WS_URL="$VITE_WS_URL"
+      -f ./web/Dockerfile.prod
+      -t "$CI_REGISTRY_IMAGE/web:$CI_COMMIT_SHORT_SHA"
+      -t "$CI_REGISTRY_IMAGE/web:latest"
+      ./web
+    - docker push "$CI_REGISTRY_IMAGE/web:$CI_COMMIT_SHORT_SHA"
+    - docker push "$CI_REGISTRY_IMAGE/web:latest"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'

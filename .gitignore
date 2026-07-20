@@ -33,3 +33,6 @@ yarn-error.log*
 dist/
 build/
 coverage/
+
+# ── Runtime-generated uploads ──
+backend/uploads/

@@ -12,9 +12,11 @@
     </springProfile>
 
     <springProfile name="!dev">
-        <include resource="org/springframework/boot/logging/logback/file-appender.xml"/>
+        <!-- Log to stdout (container convention). A rolling file appender to an
+             undefined ${LOG_FILE} path fails when running as a non-root user in
+             a container, so we log to the console and let the platform collect it. -->
         <root level="INFO">
-            <appender-ref ref="FILE"/>
+            <appender-ref ref="CONSOLE"/>
         </root>
     </springProfile>
 </configuration>

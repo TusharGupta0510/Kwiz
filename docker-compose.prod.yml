@@ -1,0 +1,79 @@
+# Production/demo compose — build prod images and run the full stack.
+# Usage (see DEPLOY.md):
+#   cp .env.example .env   # then edit secrets + PUBLIC_HOST
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# All secrets/URLs come from a .env file (never committed).
+
+services:
+
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-mxkahoot}
+      POSTGRES_USER: ${DB_USER:-mxkahoot}
+      POSTGRES_PASSWORD: ${DB_PASS:?set DB_PASS in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-mxkahoot}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-mxkahoot}
+      DB_USER: ${DB_USER:-mxkahoot}
+      DB_PASS: ${DB_PASS:?set DB_PASS in .env}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env (min 32 chars)}
+      # Comma-separated origins the browser will use to reach the frontend.
+      CORS_ORIGINS: ${CORS_ORIGINS:?set CORS_ORIGINS in .env}
+      # Tracing is optional in a demo; point at a collector or leave default.
+      ZIPKIN_URL: ${ZIPKIN_URL:-http://localhost:9411/api/v2/spans}
+      MANAGEMENT_ZIPKIN_TRACING_ENDPOINT: ${ZIPKIN_URL:-http://localhost:9411/api/v2/spans}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile.prod
+      args:
+        # Baked into the static bundle at build time — must be the PUBLIC URLs
+        # the browser can reach the backend at.
+        VITE_API_URL: ${VITE_API_URL:?set VITE_API_URL in .env}
+        VITE_WS_URL: ${VITE_WS_URL:?set VITE_WS_URL in .env}
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-8081}:80"
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
+  redis_data:
