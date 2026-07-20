@@ -1,0 +1,35 @@
+# ── Node / frontend (web/) ──
+node_modules/
+web/dist/
+web/.vite/
+*.local
+.env
+.env.*
+!.env.example
+
+# ── Java / backend (backend/) ──
+target/
+backend/target/
+*.class
+.mvn/wrapper/maven-wrapper.jar
+
+# ── IDE / editor ──
+.idea/
+*.iml
+.vscode/
+*.code-workspace
+
+# ── OS ──
+.DS_Store
+Thumbs.db
+
+# ── Logs / tmp ──
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ── Misc build output ──
+dist/
+build/
+coverage/

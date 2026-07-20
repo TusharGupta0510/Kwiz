@@ -1,0 +1,85 @@
+services:
+
+  postgres:
+    image: postgres:17
+    container_name: mxkahoot-postgres
+    environment:
+      POSTGRES_DB: mxkahoot
+      POSTGRES_USER: mxkahoot
+      POSTGRES_PASSWORD: mxkahoot
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mxkahoot"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7.4-alpine
+    container_name: mxkahoot-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  zipkin:
+    image: openzipkin/zipkin:3
+    container_name: mxkahoot-zipkin
+    ports:
+      - "9411:9411"
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: mxkahoot-backend
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      DB_URL: jdbc:postgresql://postgres:5432/mxkahoot
+      DB_USER: mxkahoot
+      DB_PASS: mxkahoot
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-production-min-32-chars!!}
+      ZIPKIN_URL: http://zipkin:9411/api/v2/spans
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    develop:
+      watch:
+        - action: rebuild
+          path: ./backend/src
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    container_name: mxkahoot-web
+    ports:
+      - "5173:5173"
+    environment:
+      VITE_API_URL: http://localhost:8080/api/v1
+      VITE_WS_URL: ws://localhost:8080/ws
+    depends_on:
+      - backend
+    develop:
+      watch:
+        - action: sync
+          path: ./web/src
+          target: /app/src
+
+volumes:
+  postgres_data:
+  redis_data:
