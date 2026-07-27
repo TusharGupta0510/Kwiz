@@ -1,6 +1,6 @@
 import { apiClient } from '@services/api/axiosClient'
 import { ENDPOINTS } from '@services/api/endpoints'
-import type { ApiResponse, PagedResponse } from '@types/api.types'
+import type { ApiResponse, PagedResponse } from '@apptypes/api.types'
 
 export interface PodiumEntry {
   rank: number

@@ -1,11 +1,11 @@
 import { useNavigate } from 'react-router-dom'
-import type { Quiz } from '@types/quiz.types'
+import type { Quiz } from '@apptypes/quiz.types'
 import Button from '@components/common/Button'
 import Icon from '@components/common/Icon'
 import { formatDate } from '@utils/formatters'
 import { quizApi } from '../quizApi'
 import ShareQuizModal from './ShareQuizModal'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 interface QuizCardProps {
   quiz: Quiz
@@ -16,6 +16,8 @@ export default function QuizCard({ quiz, onDelete }: QuizCardProps) {
   const navigate = useNavigate()
   const [launching, setLaunching] = useState(false)
   const [shareOpen, setShareOpen] = useState(false)
+  const shareBtnRef = useRef<HTMLButtonElement>(null)
+  const cardRef = useRef<HTMLDivElement>(null)
 
   const handleLaunch = async () => {
     setLaunching(true)
@@ -30,7 +32,7 @@ export default function QuizCard({ quiz, onDelete }: QuizCardProps) {
   }
 
   return (
-    <div className="card-interactive overflow-hidden group flex flex-col h-full">
+    <div ref={cardRef} className="card-interactive overflow-hidden group flex flex-col h-full">
       {/* Cover — image or a playful gradient with the quiz initial */}
       {quiz.coverImageUrl ? (
         <img src={quiz.coverImageUrl} alt="" className="w-full h-28 object-cover" />
@@ -66,7 +68,7 @@ export default function QuizCard({ quiz, onDelete }: QuizCardProps) {
             title="Edit" className="grid place-items-center w-9 h-9 rounded-xl text-slate-400 hover:bg-brand-500/10 hover:text-brand-300 transition-colors">
             <Icon name="quizzes" className="w-4 h-4" />
           </button>
-          <button onClick={() => setShareOpen(true)}
+          <button onClick={() => setShareOpen((v) => !v)} ref={shareBtnRef}
             title="Share" className="grid place-items-center w-9 h-9 rounded-xl text-slate-400 hover:bg-brand-500/10 hover:text-brand-300 transition-colors">
             <Icon name="share" className="w-4 h-4" />
           </button>
@@ -85,6 +87,8 @@ export default function QuizCard({ quiz, onDelete }: QuizCardProps) {
           quizTitle={quiz.title}
           open={shareOpen}
           onClose={() => setShareOpen(false)}
+          anchorRef={cardRef}
+          triggerRef={shareBtnRef}
         />
       )}
     </div>

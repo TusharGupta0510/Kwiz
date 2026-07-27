@@ -1,8 +1,8 @@
 import { useAuthStore } from '@app/store'
 import { apiClient } from '@services/api/axiosClient'
 import { ENDPOINTS } from '@services/api/endpoints'
-import type { AuthResponse } from '@types/user.types'
-import type { ApiResponse } from '@types/api.types'
+import type { AuthResponse } from '@apptypes/user.types'
+import type { ApiResponse } from '@apptypes/api.types'
 
 export function useAuth() {
   const { isAuthenticated, role, displayName, setAuth, clearAuth } = useAuthStore()

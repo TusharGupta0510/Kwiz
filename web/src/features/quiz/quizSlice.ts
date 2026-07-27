@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { Quiz, Question } from '@types/quiz.types'
+import type { Quiz, Question } from '@apptypes/quiz.types'
 
 interface QuizEditorStore {
   quiz: Quiz | null

@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { useState } from 'react'
-import type { Quiz } from '@types/quiz.types'
+import type { Quiz } from '@apptypes/quiz.types'
 import Button from '@components/common/Button'
 import Icon from '@components/common/Icon'
 import { useAuthStore } from '@app/store'

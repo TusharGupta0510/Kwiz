@@ -1,6 +1,6 @@
 import { Navigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '@app/store'
-import type { Role } from '@types/user.types'
+import type { Role } from '@apptypes/user.types'
 
 interface AuthGuardProps {
   children: React.ReactNode

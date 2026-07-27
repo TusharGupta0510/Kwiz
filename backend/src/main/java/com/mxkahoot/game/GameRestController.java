@@ -83,6 +83,20 @@ public class GameRestController extends BaseController {
         return ok(gameSessionService.getLeaderboard(sessionId));
     }
 
+    @GetMapping("/{sessionId}/lobby")
+    @Operation(summary = "Get current lobby roster (host reconciliation / reconnect)")
+    public ResponseEntity<ApiResponse<List<LeaderboardEntry>>> lobby(
+            @PathVariable String sessionId) {
+        return ok(gameSessionService.getLobbyPlayers(sessionId));
+    }
+
+    @GetMapping("/{sessionId}/current-question")
+    @Operation(summary = "Get the question currently on screen (missed-broadcast self-heal); null if none")
+    public ResponseEntity<ApiResponse<QuestionBroadcast>> currentQuestion(
+            @PathVariable String sessionId) {
+        return ok(gameSessionService.getCurrentQuestion(sessionId));
+    }
+
     public record GameSessionDto(String sessionId, String pin, String qrCode, String joinUrl,
                                   String state, int playerCount) {
         public static GameSessionDto from(GameSession s, String qrCode, String joinUrl) {

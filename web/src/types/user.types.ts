@@ -7,6 +7,7 @@ export interface AuthResponse {
   displayName: string
   email: string
   role: Role
+  avatarUrl?: string | null
 }
 
 export interface UserProfile {
@@ -15,5 +16,6 @@ export interface UserProfile {
   displayName: string
   role: Role
   enabled: boolean
+  avatarUrl?: string | null
   createdAt: string
 }

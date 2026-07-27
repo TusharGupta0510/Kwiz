@@ -19,6 +19,7 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.IOException;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
@@ -33,10 +34,13 @@ public class AnalyticsService extends BaseService<GameResult, GameResultReposito
     private static final Logger log = LoggerFactory.getLogger(AnalyticsService.class);
 
     private final QuizService quizService;
+    private final ExportService exportService;
 
-    public AnalyticsService(GameResultRepository repository, @Lazy QuizService quizService) {
+    public AnalyticsService(GameResultRepository repository, @Lazy QuizService quizService,
+                            ExportService exportService) {
         super(repository);
         this.quizService = quizService;
+        this.exportService = exportService;
     }
 
     @Async
@@ -57,6 +61,19 @@ public class AnalyticsService extends BaseService<GameResult, GameResultReposito
 
     public GameSummaryDto getSummary(UUID resultId) {
         return toSummary(findById(resultId));
+    }
+
+    /**
+     * Builds the Excel workbook while still inside this read-only transaction,
+     * so ExportService can safely traverse GameResult's lazy collections
+     * (playerResults / questionResults / optionResults). Previously the
+     * controller called findById(...) then handed the (now-detached) entity to
+     * ExportService outside any transaction, which threw
+     * LazyInitializationException — that's the bug that made the Export Excel
+     * button silently fail.
+     */
+    public byte[] exportToExcel(UUID resultId) throws IOException {
+        return exportService.exportGameResultToExcel(findById(resultId));
     }
 
     private void persist(GameSession session) {

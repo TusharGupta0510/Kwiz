@@ -26,11 +26,9 @@ import java.util.UUID;
 public class AnalyticsController extends BaseController {
 
     private final AnalyticsService analyticsService;
-    private final ExportService exportService;
 
-    public AnalyticsController(AnalyticsService analyticsService, ExportService exportService) {
+    public AnalyticsController(AnalyticsService analyticsService) {
         this.analyticsService = analyticsService;
-        this.exportService = exportService;
     }
 
     @GetMapping("/my")
@@ -50,8 +48,7 @@ public class AnalyticsController extends BaseController {
     @GetMapping("/{id}/export")
     @Operation(summary = "Export results as Excel (.xlsx)")
     public ResponseEntity<byte[]> export(@PathVariable UUID id) throws IOException {
-        var result = analyticsService.findById(id);
-        byte[] bytes = exportService.exportGameResultToExcel(result);
+        byte[] bytes = analyticsService.exportToExcel(id);
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         "attachment; filename=\"game-result-" + id + ".xlsx\"")

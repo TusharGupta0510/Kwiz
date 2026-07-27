@@ -13,18 +13,41 @@ import com.mxkahoot.quiz.AnswerOption;
 import com.mxkahoot.quiz.Question;
 import com.mxkahoot.quiz.QuizService;
 import io.micrometer.observation.annotation.Observed;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 @Service
 @Observed(name = "game.session.service")
 public class GameSessionService {
+
+    private static final Logger log = LoggerFactory.getLogger(GameSessionService.class);
+
+    // Per-session in-JVM lock guarding the load→mutate→save cycle on a
+    // GameSession. This is what actually fixes the concurrent-submission /
+    // concurrent-join race: without it, two requests can both read the same
+    // Redis hash, mutate their own in-memory copy, and save — whichever save
+    // lands last silently overwrites the other's change (a lost update). We
+    // tried Spring Data Redis's @Version optimistic locking first, but its
+    // isNew()/version bookkeeping for @RedisHash entities is unreliable
+    // (throws DuplicateKeyException on a plain second save), so we use a
+    // straightforward mutex instead. Since this app runs as a single backend
+    // instance (see docker-compose — no horizontal scaling), a JVM-local lock
+    // per sessionId is sufficient: it serializes all read-modify-write cycles
+    // for a given game session while leaving different sessions fully
+    // parallel. Virtual threads make blocking on this lock cheap.
+    private final Map<String, ReentrantLock> sessionLocks = new ConcurrentHashMap<>();
 
     private final GameSessionRepository sessionRepository;
     private final QuizService quizService;
@@ -62,144 +85,208 @@ public class GameSessionService {
     }
 
     public JoinGameResponse joinSession(JoinGameRequest request, String playerId) {
-        var session = findByPin(request.pin());
+        // Resolve the PIN to a sessionId first (read-only, no lock needed),
+        // then take that session's lock for the actual read-modify-write.
+        String sessionId = findByPin(request.pin()).getId();
 
-        if (session.getState() != GameState.LOBBY) {
-            throw new IllegalStateException("Game already started");
-        }
-        if (session.getPlayers().containsKey(playerId)) {
-            throw new IllegalStateException("Already joined this session");
-        }
+        return withSessionLock(sessionId, () -> {
+            var session = getSession(sessionId);
 
-        var player = new PlayerSession(playerId, request.nickname());
-        session.addPlayer(player);
-        sessionRepository.save(session);
+            if (session.getState() != GameState.LOBBY) {
+                throw new IllegalStateException("Game already started");
+            }
+            if (session.getPlayers().containsKey(playerId)) {
+                throw new IllegalStateException("Already joined this session");
+            }
 
-        // Broadcast updated player list to host lobby
-        messaging.convertAndSend("/topic/game/" + session.getId() + "/lobby",
-                session.getPlayers().values().stream()
-                        .map(p -> new LeaderboardEntry(0, p.getPlayerId(), p.getNickname(), 0))
-                        .toList());
+            var player = new PlayerSession(playerId, request.nickname());
+            session.addPlayer(player);
+            sessionRepository.save(session);
 
-        return new JoinGameResponse(session.getId(), session.getPin(), playerId,
-                request.nickname(), session.getPlayers().size());
+            // Broadcast updated player list to host lobby
+            messaging.convertAndSend("/topic/game/" + session.getId() + "/lobby", roster(session));
+
+            return new JoinGameResponse(session.getId(), session.getPin(), playerId,
+                    request.nickname(), session.getPlayers().size());
+        });
     }
 
     public void startGame(String sessionId, String requesterId) {
-        var session = getSession(sessionId);
-        assertHost(session, requesterId);
+        withSessionLock(sessionId, () -> {
+            var session = getSession(sessionId);
+            assertHost(session, requesterId);
 
-        if (session.getState() != GameState.LOBBY) {
-            throw new IllegalStateException("Game is not in LOBBY state");
-        }
+            if (session.getState() != GameState.LOBBY) {
+                throw new IllegalStateException("Game is not in LOBBY state");
+            }
 
-        session.setState(GameState.QUESTION);
-        sessionRepository.save(session);
-        broadcastQuestion(session);
+            session.setState(GameState.QUESTION);
+            sessionRepository.save(session);
+            broadcastQuestion(session);
+            return null;
+        });
     }
 
     public SubmitAnswerResponse submitAnswer(SubmitAnswerRequest request, String playerId) {
-        var session = getSession(request.sessionId());
+        return withSessionLock(request.sessionId(), () -> {
+            var session = getSession(request.sessionId());
 
-        if (session.getState() != GameState.QUESTION) {
-            throw new IllegalStateException("No active question");
-        }
-        if (session.hasPlayerAnswered(playerId)) {
-            throw new IllegalStateException("Already answered this question");
-        }
+            if (session.getState() != GameState.QUESTION) {
+                throw new IllegalStateException("No active question");
+            }
+            if (session.hasPlayerAnswered(playerId)) {
+                throw new IllegalStateException("Already answered this question");
+            }
 
-        var quiz = quizService.findByIdWithQuestions(UUID.fromString(session.getQuizId()));
-        Question question = quiz.getQuestions().get(session.getCurrentQuestionIndex());
+            var quiz = quizService.findByIdWithQuestions(UUID.fromString(session.getQuizId()));
+            Question question = quiz.getQuestions().get(session.getCurrentQuestionIndex());
 
-        long elapsedMs = System.currentTimeMillis() - session.getQuestionStartedAtMs();
+            long elapsedMs = System.currentTimeMillis() - session.getQuestionStartedAtMs();
 
-        // Exact-match, all-or-nothing across all question types (MCQ / MSQ / TRUE_FALSE):
-        // the selected set must equal the set of correct options exactly.
-        var selectedIds = Set.copyOf(request.selectedOptionIds());
-        var correctIds = question.getOptions().stream()
-                .filter(AnswerOption::isCorrect)
-                .map(o -> o.getId().toString())
-                .collect(Collectors.toSet());
-        boolean correct = selectedIds.equals(correctIds);
+            // Exact-match, all-or-nothing across all question types (MCQ / MSQ / TRUE_FALSE):
+            // the selected set must equal the set of correct options exactly.
+            var selectedIds = Set.copyOf(request.selectedOptionIds());
+            var correctIds = question.getOptions().stream()
+                    .filter(AnswerOption::isCorrect)
+                    .map(o -> o.getId().toString())
+                    .collect(Collectors.toSet());
+            boolean correct = selectedIds.equals(correctIds);
 
-        long points = scoringService.calculate(correct, elapsedMs, question.getTimeLimitSeconds());
+            long points = scoringService.calculate(correct, elapsedMs, question.getTimeLimitSeconds());
 
-        var submission = new AnswerSubmission(playerId, request.selectedOptionIds(),
-                System.currentTimeMillis());
-        submission.setCorrect(correct);
-        submission.setPointsAwarded(points);
-        session.recordSubmission(submission);
+            var submission = new AnswerSubmission(playerId, request.selectedOptionIds(),
+                    System.currentTimeMillis());
+            submission.setCorrect(correct);
+            submission.setPointsAwarded(points);
+            session.recordSubmission(submission);
 
-        PlayerSession player = session.getPlayers().get(playerId);
-        if (player == null) {
-            throw new IllegalStateException("Player not in session: " + playerId);
-        }
-        player.addScore(points);
-        sessionRepository.save(session);
+            PlayerSession player = session.getPlayers().get(playerId);
+            if (player == null) {
+                throw new IllegalStateException("Player not in session: " + playerId);
+            }
+            player.addScore(points);
+            sessionRepository.save(session);
 
-        int rank = leaderboardService.getRank(session, playerId);
+            int rank = leaderboardService.getRank(session, playerId);
 
-        // Hide correctness unless the quiz opts in. The cumulative score still updates
-        // (and shows on the leaderboard), but the player is not told right/wrong.
-        boolean reveal = quiz.isShowAnswerCorrectness();
-        return new SubmitAnswerResponse(
-                reveal,
-                reveal && correct,
-                reveal ? points : 0L,
-                player.getTotalScore(),
-                rank);
+            // Hide correctness unless the quiz opts in. The cumulative score still updates
+            // (and shows on the leaderboard), but the player is not told right/wrong.
+            boolean reveal = quiz.isShowAnswerCorrectness();
+            return new SubmitAnswerResponse(
+                    reveal,
+                    reveal && correct,
+                    reveal ? points : 0L,
+                    player.getTotalScore(),
+                    rank);
+        });
     }
 
     public void nextQuestion(String sessionId, String requesterId) {
-        var session = getSession(sessionId);
-        assertHost(session, requesterId);
+        withSessionLock(sessionId, () -> {
+            var session = getSession(sessionId);
+            assertHost(session, requesterId);
 
-        if (session.getState() == GameState.QUESTION) {
-            var quiz = quizService.findByIdWithQuestions(UUID.fromString(session.getQuizId()));
+            if (session.getState() == GameState.QUESTION) {
+                var quiz = quizService.findByIdWithQuestions(UUID.fromString(session.getQuizId()));
 
-            // Capture this question's answer distribution for reporting BEFORE
-            // currentSubmissions is cleared on the next advance. Independent of the
-            // showAnswerCorrectness setting — reports are always recorded.
-            captureQuestionStats(session, quiz.getQuestions().get(session.getCurrentQuestionIndex()));
+                // Capture this question's answer distribution for reporting BEFORE
+                // currentSubmissions is cleared on the next advance. Independent of the
+                // showAnswerCorrectness setting — reports are always recorded.
+                captureQuestionStats(session, quiz.getQuestions().get(session.getCurrentQuestionIndex()));
 
-            // Only reveal correct answers when the quiz opts in. Otherwise skip the
-            // ANSWER_REVEAL broadcast and go straight to the leaderboard.
-            if (quiz.isShowAnswerCorrectness()) {
-                session.setState(GameState.ANSWER_REVEAL);
+                // Only reveal correct answers when the quiz opts in. Otherwise skip the
+                // ANSWER_REVEAL broadcast and go straight to the leaderboard.
+                if (quiz.isShowAnswerCorrectness()) {
+                    session.setState(GameState.ANSWER_REVEAL);
+                    sessionRepository.save(session);
+                    messaging.convertAndSend("/topic/game/" + sessionId + "/answer-reveal",
+                            buildAnswerReveal(session, quiz.getQuestions().get(session.getCurrentQuestionIndex())));
+                }
+
+                session.setState(GameState.LEADERBOARD);
                 sessionRepository.save(session);
-                messaging.convertAndSend("/topic/game/" + sessionId + "/answer-reveal",
-                        buildAnswerReveal(session, quiz.getQuestions().get(session.getCurrentQuestionIndex())));
-            }
+                messaging.convertAndSend("/topic/game/" + sessionId + "/leaderboard",
+                        leaderboardService.getTopN(session));
 
-            session.setState(GameState.LEADERBOARD);
-            sessionRepository.save(session);
-            messaging.convertAndSend("/topic/game/" + sessionId + "/leaderboard",
-                    leaderboardService.getTopN(session));
+            } else if (session.getState() == GameState.LEADERBOARD) {
+                var quiz = quizService.findByIdWithQuestions(UUID.fromString(session.getQuizId()));
 
-        } else if (session.getState() == GameState.LEADERBOARD) {
-            var quiz = quizService.findByIdWithQuestions(UUID.fromString(session.getQuizId()));
+                session.advanceQuestion();
 
-            session.advanceQuestion();
-
-            if (session.getCurrentQuestionIndex() >= quiz.getQuestions().size()) {
-                finishGame(session);
+                if (session.getCurrentQuestionIndex() >= quiz.getQuestions().size()) {
+                    finishGame(session);
+                } else {
+                    session.setState(GameState.QUESTION);
+                    sessionRepository.save(session);
+                    broadcastQuestion(session);
+                }
             } else {
-                session.setState(GameState.QUESTION);
-                sessionRepository.save(session);
-                broadcastQuestion(session);
+                throw new IllegalStateException("Cannot advance from state: " + session.getState());
             }
-        } else {
-            throw new IllegalStateException("Cannot advance from state: " + session.getState());
-        }
+            return null;
+        });
     }
 
     public List<LeaderboardEntry> getLeaderboard(String sessionId) {
         return leaderboardService.getTopN(getSession(sessionId));
     }
 
+    /**
+     * Current lobby roster (state-agnostic). Lets a host that (re)connects or
+     * subscribes late reconcile the full player list instead of relying solely
+     * on incremental join broadcasts.
+     */
+    public List<LeaderboardEntry> getLobbyPlayers(String sessionId) {
+        return roster(getSession(sessionId));
+    }
+
+    /**
+     * The question currently on screen, or null if the game isn't showing one
+     * (LOBBY / LEADERBOARD / FINISHED). Used by clients to self-heal a missed
+     * WebSocket broadcast (e.g. the /question push fired during a route change).
+     */
+    public QuestionBroadcast getCurrentQuestion(String sessionId) {
+        var session = getSession(sessionId);
+        if (session.getState() != GameState.QUESTION && session.getState() != GameState.ANSWER_REVEAL) {
+            return null;
+        }
+        var quiz = quizService.findByIdWithQuestions(UUID.fromString(session.getQuizId()));
+        Question q = quiz.getQuestions().get(session.getCurrentQuestionIndex());
+        return buildQuestionBroadcast(session, quiz, q);
+    }
+
+    private List<LeaderboardEntry> roster(GameSession session) {
+        return session.getPlayers().values().stream()
+                .map(p -> new LeaderboardEntry(0, p.getPlayerId(), p.getNickname(), 0))
+                .toList();
+    }
+
     public GameSession getSession(String sessionId) {
         return sessionRepository.findById(sessionId)
                 .orElseThrow(() -> new ResourceNotFoundException("GameSession", UUID.fromString(sessionId)));
+    }
+
+    /**
+     * Runs the given read-modify-write action while holding an exclusive,
+     * in-JVM lock scoped to this sessionId. This serializes all mutations
+     * (join, submitAnswer, startGame, nextQuestion, etc.) for a single game
+     * session so a load→mutate→save cycle can never race with another one
+     * for the SAME session — eliminating the lost-update bug where two
+     * players answering/joining at nearly the same instant could otherwise
+     * silently overwrite each other's Redis write. Different sessions are
+     * completely unaffected by each other's locks, so concurrency across
+     * separate games is unlimited; only per-session correctness matters.
+     * Virtual threads (enabled app-wide) make blocking on this lock cheap
+     * even under heavy contention (e.g. 150 players answering at once).
+     */
+    private <T> T withSessionLock(String sessionId, Supplier<T> action) {
+        ReentrantLock lock = sessionLocks.computeIfAbsent(sessionId, k -> new ReentrantLock());
+        lock.lock();
+        try {
+            return action.get();
+        } finally {
+            lock.unlock();
+        }
     }
 
     private GameSession findByPin(String pin) {
@@ -214,7 +301,13 @@ public class GameSessionService {
         session.setQuestionStartedAtMs(System.currentTimeMillis());
         sessionRepository.save(session);
 
-        var broadcast = new QuestionBroadcast(
+        messaging.convertAndSend("/topic/game/" + session.getId() + "/question",
+                buildQuestionBroadcast(session, quiz, q));
+        timerService.scheduleAutoAdvance(session.getId(), q.getTimeLimitSeconds());
+    }
+
+    private QuestionBroadcast buildQuestionBroadcast(GameSession session, com.mxkahoot.quiz.Quiz quiz, Question q) {
+        return new QuestionBroadcast(
                 session.getCurrentQuestionIndex(),
                 quiz.getQuestions().size(),
                 q.getId().toString(),
@@ -227,9 +320,6 @@ public class GameSessionService {
                                 o.getId().toString(), o.getText(), o.getPosition()))
                         .toList()
         );
-
-        messaging.convertAndSend("/topic/game/" + session.getId() + "/question", broadcast);
-        timerService.scheduleAutoAdvance(session.getId(), q.getTimeLimitSeconds());
     }
 
     /**

@@ -22,6 +22,7 @@ const JoinOrgPage       = lazy(() => import('@features/organization/pages/JoinOr
 const ReportsListPage   = lazy(() => import('@features/analytics/pages/ReportsListPage'))
 const GameSummaryPage   = lazy(() => import('@features/analytics/pages/GameSummaryPage'))
 const AdminDashboardPage = lazy(() => import('@features/admin/pages/AdminDashboardPage'))
+const ProfilePage       = lazy(() => import('@features/user/pages/ProfilePage'))
 
 function AuthGuard({ children }: { children: React.ReactNode }) {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
@@ -62,6 +63,7 @@ export const router = createBrowserRouter([
       { path: '/host/:sessionId/question', element: wrap(<QuestionBroadcastPage />) },
       { path: '/host/:sessionId/leaderboard', element: wrap(<LeaderboardPage />) },
       { path: '/organizations',      element: wrap(<OrgDashboardPage />) },
+      { path: '/profile',            element: wrap(<ProfilePage />) },
       { path: '/reports',            element: wrap(<ReportsListPage />) },
       { path: '/reports/:id',        element: wrap(<GameSummaryPage />) },
       { path: '/analytics/:id',      element: wrap(<GameSummaryPage />) },

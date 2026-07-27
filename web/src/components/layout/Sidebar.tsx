@@ -2,7 +2,7 @@ import { NavLink } from 'react-router-dom'
 import clsx from 'clsx'
 import { useAuthStore } from '@app/store'
 import Icon, { type IconName } from '@components/common/Icon'
-import type { Role } from '@types/user.types'
+import type { Role } from '@apptypes/user.types'
 
 const navItems: { to: string; label: string; icon: IconName; roles: Role[] }[] = [
   { to: '/quizzes',       label: 'My Quizzes',    icon: 'quizzes',  roles: ['CREATOR','ORG_ADMIN','SUPER_ADMIN'] },

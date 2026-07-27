@@ -10,10 +10,11 @@ public record AuthResponse(
         UUID userId,
         String displayName,
         String email,
-        Role role
+        Role role,
+        String avatarUrl
 ) {
     public static AuthResponse of(String token, com.mxkahoot.user.User user) {
         return new AuthResponse(token, "Bearer", user.getId(),
-                user.getDisplayName(), user.getEmail(), user.getRole());
+                user.getDisplayName(), user.getEmail(), user.getRole(), user.getAvatarUrl());
     }
 }

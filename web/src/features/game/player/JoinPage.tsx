@@ -8,8 +8,9 @@ import { useGameStore } from '../gameSlice'
 import { useAuthStore } from '@app/store'
 import Button from '@components/common/Button'
 import Logo from '@components/common/Logo'
+import Avatar from '@components/common/Avatar'
 import { useState } from 'react'
-import type { ApiResponse } from '@types/api.types'
+import type { ApiResponse } from '@apptypes/api.types'
 
 interface JoinGameResponse {
   sessionId: string
@@ -34,6 +35,7 @@ export default function JoinPage() {
   // Differentiate the experience for authenticated users vs anonymous guests.
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
   const displayName = useAuthStore((s) => s.displayName)
+  const avatarUrl = useAuthStore((s) => s.avatarUrl)
 
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<FormData>({
     resolver: zodResolver(schema),
@@ -74,10 +76,8 @@ export default function JoinPage() {
 
         {/* Authenticated users see their signed-in state; guests do not. */}
         {isAuthenticated && (
-          <div className="mb-6 flex items-center gap-2 bg-brand-500/10 border border-brand-500/30 rounded-xl px-3 py-2">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white text-sm font-bold">
-              {(displayName ?? '?').charAt(0).toUpperCase()}
-            </span>
+          <div className="mb-6 flex items-center gap-2.5 bg-brand-500/10 border border-brand-500/30 rounded-xl px-3 py-2">
+            <Avatar src={avatarUrl} name={displayName} size="sm" ring />
             <div className="min-w-0">
               <p className="text-xs text-slate-400 leading-tight">Signed in as</p>
               <p className="text-sm font-semibold text-slate-100 truncate">{displayName}</p>

@@ -8,5 +8,6 @@ public record MemberDto(
         UUID userId,
         String email,
         String displayName,
+        String avatarUrl,
         OrgRole role
 ) {}

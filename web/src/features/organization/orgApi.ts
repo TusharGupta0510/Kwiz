@@ -1,7 +1,7 @@
 import { apiClient } from '@services/api/axiosClient'
 import { ENDPOINTS } from '@services/api/endpoints'
-import type { ApiResponse, PagedResponse } from '@types/api.types'
-import type { Quiz } from '@types/quiz.types'
+import type { ApiResponse, PagedResponse } from '@apptypes/api.types'
+import type { Quiz } from '@apptypes/quiz.types'
 
 // Per-organization membership role (distinct from the platform Role).
 export type OrgRole = 'OWNER' | 'ADMIN' | 'MEMBER'
@@ -21,6 +21,7 @@ export interface MemberDto {
   userId: string
   email: string
   displayName: string
+  avatarUrl?: string | null
   role: OrgRole
 }
 

@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { GameState, QuestionBroadcast, LeaderboardEntry, AnswerResult, LobbyPlayer } from '@types/game.types'
+import type { GameState, QuestionBroadcast, LeaderboardEntry, AnswerResult, LobbyPlayer } from '@apptypes/game.types'
 
 interface GameStore {
   sessionId: string | null

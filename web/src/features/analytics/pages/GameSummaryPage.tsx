@@ -8,7 +8,7 @@ import PodiumScreen from '@features/game/shared/PodiumScreen'
 import PageWrapper from '@components/layout/PageWrapper'
 import Spinner from '@components/common/Spinner'
 import { formatDateTime } from '@utils/formatters'
-import type { LeaderboardEntry } from '@types/game.types'
+import type { LeaderboardEntry } from '@apptypes/game.types'
 
 export default function GameSummaryPage() {
   const { id } = useParams<{ id: string }>()

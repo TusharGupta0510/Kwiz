@@ -1,6 +1,7 @@
 package com.mxkahoot.user;
 
 import com.mxkahoot.common.exception.ResourceNotFoundException;
+import com.mxkahoot.common.exception.UnauthorizedException;
 import com.mxkahoot.common.service.BaseService;
 import com.mxkahoot.user.dto.RegisterRequest;
 import com.mxkahoot.user.dto.UserProfileDto;
@@ -54,6 +55,24 @@ public class UserService extends BaseService<User, UserRepository> implements Us
         var user = findById(id);
         user.setDisplayName(displayName);
         return UserProfileDto.from(repository.save(user));
+    }
+
+    @Transactional
+    public UserProfileDto updateAvatar(UUID id, String avatarUrl) {
+        var user = findById(id);
+        // Empty/null clears the avatar (back to initial-letter fallback).
+        user.setAvatarUrl(avatarUrl == null || avatarUrl.isBlank() ? null : avatarUrl.trim());
+        return UserProfileDto.from(repository.save(user));
+    }
+
+    @Transactional
+    public void changePassword(UUID id, String currentPassword, String newPassword) {
+        var user = findById(id);
+        if (!passwordEncoder.matches(currentPassword, user.getPassword())) {
+            throw new UnauthorizedException("Current password is incorrect");
+        }
+        user.setPassword(passwordEncoder.encode(newPassword));
+        repository.save(user);
     }
 
     // UserDetailsService — used by JwtAuthFilter (loads by UUID string)

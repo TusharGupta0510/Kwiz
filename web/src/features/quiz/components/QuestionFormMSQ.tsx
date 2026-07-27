@@ -1,4 +1,4 @@
-import type { Question, AnswerOption } from '@types/quiz.types'
+import type { Question, AnswerOption } from '@apptypes/quiz.types'
 import MediaUploader from './MediaUploader'
 import clsx from 'clsx'
 

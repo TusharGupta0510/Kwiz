@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { orgApi, type OrgRole } from '../orgApi'
 import Spinner from '@components/common/Spinner'
 import Button from '@components/common/Button'
+import Avatar from '@components/common/Avatar'
 
 interface MemberListProps {
   orgId: string
@@ -46,7 +47,12 @@ export default function MemberList({ orgId, isAdmin, ownerId }: MemberListProps)
             const isOwner = m.userId === ownerId
             return (
               <tr key={m.userId} className="border-t border-slate-800 hover:bg-[color:var(--color-surface-2)]">
-                <td className="px-4 py-3 font-medium text-slate-100">{m.displayName}</td>
+                <td className="px-4 py-3 font-medium text-slate-100">
+                  <span className="flex items-center gap-2.5">
+                    <Avatar src={m.avatarUrl} name={m.displayName} size="xs" />
+                    {m.displayName}
+                  </span>
+                </td>
                 <td className="px-4 py-3 text-slate-400">{m.email}</td>
                 <td className="px-4 py-3">
                   {isAdmin && !isOwner ? (

@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useGameStore } from '../gameSlice'
-import { subscribeToGameTopics, unsubscribeFromGameTopics } from '../gameSocket'
+import { subscribeToGameTopics, unsubscribeFromGameTopics, syncCurrentQuestion } from '../gameSocket'
 import { useWebSocket } from '@hooks/useWebSocket'
 import Spinner from '@components/common/Spinner'
 
@@ -18,6 +18,18 @@ export default function PlayerLobbyPage() {
       .catch((e) => console.error('WS connect failed', e))
     return () => unsubscribeFromGameTopics(sessionId)
   }, [sessionId]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Self-heal: while waiting in the lobby, periodically confirm with the server
+  // whether the game has advanced to a question. If the host's start broadcast
+  // was missed (e.g. we subscribed a moment too late), this recovers us instead
+  // of leaving the player stuck on "Waiting for host…".
+  useEffect(() => {
+    if (!sessionId || gameState === 'QUESTION') return
+    const poll = setInterval(() => {
+      syncCurrentQuestion(sessionId).catch(() => { /* transient; keep waiting */ })
+    }, 2500)
+    return () => clearInterval(poll)
+  }, [sessionId, gameState])
 
   // Navigate when host starts the game
   useEffect(() => {

@@ -4,7 +4,7 @@ import { orgApi } from '@features/organization/orgApi'
 import PublicQuizCard from '../components/PublicQuizCard'
 import Spinner from '@components/common/Spinner'
 import PageWrapper from '@components/layout/PageWrapper'
-import type { Quiz } from '@types/quiz.types'
+import type { Quiz } from '@apptypes/quiz.types'
 
 function QuizGrid({ quizzes }: { quizzes: Quiz[] }) {
   return (

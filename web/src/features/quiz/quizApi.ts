@@ -1,7 +1,7 @@
 import { apiClient } from '@services/api/axiosClient'
 import { ENDPOINTS } from '@services/api/endpoints'
-import type { ApiResponse, PagedResponse } from '@types/api.types'
-import type { Quiz } from '@types/quiz.types'
+import type { ApiResponse, PagedResponse } from '@apptypes/api.types'
+import type { Quiz } from '@apptypes/quiz.types'
 
 export const quizApi = {
   listMy: (page = 0, size = 20) =>

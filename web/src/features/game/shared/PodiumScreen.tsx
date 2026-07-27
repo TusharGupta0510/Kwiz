@@ -1,4 +1,4 @@
-import type { LeaderboardEntry } from '@types/game.types'
+import type { LeaderboardEntry } from '@apptypes/game.types'
 import clsx from 'clsx'
 
 interface PodiumScreenProps {

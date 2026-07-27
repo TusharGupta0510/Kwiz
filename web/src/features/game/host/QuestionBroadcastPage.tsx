@@ -4,7 +4,7 @@ import clsx from 'clsx'
 import { apiClient } from '@services/api/axiosClient'
 import { ENDPOINTS } from '@services/api/endpoints'
 import { useGameStore } from '../gameSlice'
-import { subscribeToGameTopics, unsubscribeFromGameTopics } from '../gameSocket'
+import { subscribeToGameTopics, unsubscribeFromGameTopics, syncCurrentQuestion } from '../gameSocket'
 import { useWebSocket } from '@hooks/useWebSocket'
 import CountdownTimer from '../shared/CountdownTimer'
 import Button from '@components/common/Button'
@@ -22,7 +22,12 @@ export default function QuestionBroadcastPage() {
   useEffect(() => {
     if (!sessionId) return
     whenConnected()
-      .then(() => subscribeToGameTopics(sessionId))
+      .then(() => {
+        subscribeToGameTopics(sessionId)
+        // Self-heal: if the /question push arrived during the lobby→question
+        // route change, pull the current question so we don't render blank.
+        return syncCurrentQuestion(sessionId)
+      })
       .catch((e) => console.error('WS connect failed', e))
     return () => unsubscribeFromGameTopics(sessionId)
   }, [sessionId]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -55,7 +60,13 @@ export default function QuestionBroadcastPage() {
     }
   }, [sessionId])
 
-  if (!currentQuestion) return null
+  if (!currentQuestion) {
+    return (
+      <div className="min-h-screen bg-gray-900 flex items-center justify-center">
+        <p className="text-white/60 text-sm">Loading question…</p>
+      </div>
+    )
+  }
 
   const isRevealing = gameState === 'ANSWER_REVEAL'
 

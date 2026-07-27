@@ -45,7 +45,12 @@ public class SecurityConfig {
                 .authenticationProvider(authProvider)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
+                        .requestMatchers(HttpMethod.GET, "/media/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/quiz/**").permitAll()
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/v1/game/*/lobby",
+                                "/api/v1/game/*/current-question",
+                                "/api/v1/game/*/leaderboard").permitAll()
                         .requestMatchers("/api/v1/admin/**").hasRole("SUPER_ADMIN")
                         .anyRequest().authenticated()
                 )

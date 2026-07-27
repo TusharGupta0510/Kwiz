@@ -12,13 +12,14 @@
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "isolatedModules": true,
+    "noEmit": true,
     "baseUrl": ".",
     "paths": {
       "@features/*": ["src/features/*"],
       "@components/*": ["src/components/*"],
       "@hooks/*": ["src/hooks/*"],
       "@services/*": ["src/services/*"],
-      "@types/*": ["src/types/*"],
+      "@apptypes/*": ["src/types/*"],
       "@utils/*": ["src/utils/*"],
       "@app/*": ["src/app/*"]
     }

@@ -1,7 +1,7 @@
 import { apiClient } from '@services/api/axiosClient'
 import { ENDPOINTS } from '@services/api/endpoints'
-import type { ApiResponse, PagedResponse } from '@types/api.types'
-import type { UserProfile } from '@types/user.types'
+import type { ApiResponse, PagedResponse } from '@apptypes/api.types'
+import type { UserProfile } from '@apptypes/user.types'
 
 export interface SystemMetrics {
   totalUsers: number

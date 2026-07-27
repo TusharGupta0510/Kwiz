@@ -25,8 +25,8 @@ public class MediaController extends BaseController {
     }
 
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasAnyRole('CREATOR','ORG_ADMIN','SUPER_ADMIN')")
-    @Operation(summary = "Upload media file for a question")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Upload an image/video (quiz media or profile avatar)")
     public ResponseEntity<ApiResponse<MediaUploadResponse>> upload(
             @RequestParam("file") MultipartFile file) throws IOException {
         return created(mediaService.store(file));

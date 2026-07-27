@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useState, useLayoutEffect, useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import Modal from '@components/common/Modal'
 import Button from '@components/common/Button'
 import Spinner from '@components/common/Spinner'
 import { orgApi, type SharePermission } from '@features/organization/orgApi'
@@ -10,11 +10,14 @@ interface ShareQuizModalProps {
   quizTitle: string
   open: boolean
   onClose: () => void
+  anchorRef: React.RefObject<HTMLElement | null>
+  triggerRef?: React.RefObject<HTMLElement | null>
 }
 
 const ORG_WIDE = '__org__'
+const POPOVER_WIDTH = 360
 
-export default function ShareQuizModal({ quizId, quizTitle, open, onClose }: ShareQuizModalProps) {
+export default function ShareQuizModal({ quizId, quizTitle, open, onClose, anchorRef, triggerRef }: ShareQuizModalProps) {
   const qc = useQueryClient()
   const [orgId, setOrgId] = useState('')
   const [target, setTarget] = useState(ORG_WIDE) // ORG_WIDE or a group id
@@ -63,8 +66,95 @@ export default function ShareQuizModal({ quizId, quizTitle, open, onClose }: Sha
     ? true
     : (target !== ORG_WIDE || !!assigneeId))
 
-  return (
-    <Modal open={open} onClose={onClose} title={`Share “${quizTitle}”`}>
+  const popoverRef = useRef<HTMLDivElement>(null)
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null)
+
+  // Center the popover over the card it belongs to, using absolute (document)
+  // coordinates so the page grows/scrolls to reveal any overflow instead of
+  // the popover being pinned/clipped to the viewport.
+  useLayoutEffect(() => {
+    if (!open) return
+    const reposition = () => {
+      const anchor = anchorRef.current
+      const pop = popoverRef.current
+      if (!anchor) return
+      const r = anchor.getBoundingClientRect()
+      const margin = 8
+      const scrollX = window.scrollX
+      const scrollY = window.scrollY
+      const cardCenterX = r.left + scrollX + r.width / 2
+      const cardCenterY = r.top + scrollY + r.height / 2
+      const popH = pop?.offsetHeight ?? 0
+
+      let left = cardCenterX - POPOVER_WIDTH / 2
+      // Keep within the document horizontally.
+      const maxLeft = scrollX + window.innerWidth - POPOVER_WIDTH - margin
+      left = Math.max(scrollX + margin, Math.min(left, maxLeft))
+
+      // Vertically centered on the card; never above the top of the document.
+      let top = cardCenterY - popH / 2
+      top = Math.max(margin, top)
+
+      setPos({ top, left })
+    }
+    reposition()
+    window.addEventListener('resize', reposition)
+    // Recompute when the popover's own size changes (org/group selects add rows).
+    const ro = popoverRef.current ? new ResizeObserver(reposition) : null
+    if (ro && popoverRef.current) ro.observe(popoverRef.current)
+    return () => {
+      window.removeEventListener('resize', reposition)
+      ro?.disconnect()
+    }
+  }, [open, anchorRef, orgId, target, mode, shares])
+
+  // Explicit close actions only: Escape key, or clicking outside the popover (and not on the trigger).
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    const onDown = (e: MouseEvent) => {
+      const t = e.target as Node
+      if (popoverRef.current?.contains(t)) return
+      if (triggerRef?.current?.contains(t)) return
+      onClose()
+    }
+    document.addEventListener('keydown', onKey)
+    document.addEventListener('mousedown', onDown)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('mousedown', onDown)
+    }
+  }, [open, onClose, triggerRef])
+
+  if (!open) return null
+
+  return createPortal(
+    <div
+      ref={popoverRef}
+      role="dialog"
+      aria-label={`Share ${quizTitle}`}
+      style={{
+        position: 'absolute',
+        top: pos?.top ?? -9999,
+        left: pos?.left ?? -9999,
+        width: POPOVER_WIDTH,
+        animation: 'var(--animate-pop)',
+      }}
+      className="z-50 rounded-2xl border border-[color:var(--color-hairline)] bg-[color:var(--color-surface-2)] p-5 shadow-[var(--shadow-lift)]"
+    >
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="text-base font-bold font-display text-[color:var(--color-ink)] truncate pr-2">
+          Share “{quizTitle}”
+        </h2>
+        <button
+          onClick={onClose}
+          aria-label="Close"
+          className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-slate-500 hover:bg-brand-500/10 hover:text-brand-400 transition-colors text-2xl leading-none"
+        >
+          &times;
+        </button>
+      </div>
+
       <div className="flex flex-col gap-4">
         {/* mode toggle */}
         <div className="flex gap-2">
@@ -161,6 +251,7 @@ export default function ShareQuizModal({ quizId, quizTitle, open, onClose }: Sha
           )}
         </div>
       </div>
-    </Modal>
+    </div>,
+    document.body
   )
 }

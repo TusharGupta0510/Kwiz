@@ -6,6 +6,8 @@ export const ENDPOINTS = {
   user: {
     me: '/users/me',
     displayName: '/users/me/display-name',
+    password: '/users/me/password',
+    avatar: '/users/me/avatar',
   },
   quiz: {
     public: '/quiz/public',
@@ -32,6 +34,8 @@ export const ENDPOINTS = {
     start: '/game/start',
     next: '/game/next',
     leaderboard: (sessionId: string) => `/game/${sessionId}/leaderboard`,
+    lobby: (sessionId: string) => `/game/${sessionId}/lobby`,
+    currentQuestion: (sessionId: string) => `/game/${sessionId}/current-question`,
   },
   organization: {
     my: '/organizations/my',

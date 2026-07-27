@@ -3,23 +3,37 @@ import SockJS from 'sockjs-client'
 
 type MessageHandler<T> = (payload: T) => void
 
+// SockJS connects over HTTP(S) and upgrades internally — it REJECTS ws:///wss://
+// URLs. Normalise whatever is configured (env vars often use ws://) so a live
+// STOMP connection is actually established.
+function resolveSockJsUrl(): string {
+  const raw = import.meta.env.VITE_WS_URL ?? 'http://localhost:8080/ws'
+  return raw.replace(/^ws:\/\//i, 'http://').replace(/^wss:\/\//i, 'https://')
+}
+
 class StompClientWrapper {
   private client: Client | null = null
   private subscriptions = new Map<string, StompSubscription>()
+  private connectPromise: Promise<void> | null = null
 
   connect(token: string): Promise<void> {
     if (this.client?.connected) return Promise.resolve()
-    return new Promise((resolve, reject) => {
+    // Reuse an in-flight connection instead of activating a second client.
+    if (this.connectPromise) return this.connectPromise
+    this.connectPromise = new Promise((resolve, reject) => {
       this.client = new Client({
-        webSocketFactory: () =>
-          new SockJS(import.meta.env.VITE_WS_URL ?? 'http://localhost:8080/ws'),
+        webSocketFactory: () => new SockJS(resolveSockJsUrl()),
         connectHeaders: token ? { Authorization: `Bearer ${token}` } : {},
         reconnectDelay: 3000,
         onConnect: () => resolve(),
-        onStompError: (frame) => reject(new Error(frame.headers['message'])),
+        onStompError: (frame) => {
+          this.connectPromise = null
+          reject(new Error(frame.headers['message']))
+        },
       })
       this.client.activate()
     })
+    return this.connectPromise
   }
 
   subscribe<T>(destination: string, handler: MessageHandler<T>): void {
@@ -48,6 +62,7 @@ class StompClientWrapper {
     this.subscriptions.clear()
     this.client?.deactivate()
     this.client = null
+    this.connectPromise = null
   }
 
   get connected(): boolean {

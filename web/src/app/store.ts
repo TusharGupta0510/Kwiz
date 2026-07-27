@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import type { Role, AuthResponse } from '@types/user.types'
+import type { Role, AuthResponse } from '@apptypes/user.types'
 
 interface AuthState {
   token: string | null
@@ -8,8 +8,11 @@ interface AuthState {
   displayName: string | null
   email: string | null
   role: Role | null
+  avatarUrl: string | null
   isAuthenticated: boolean
   setAuth: (response: AuthResponse) => void
+  setDisplayName: (displayName: string) => void
+  setAvatarUrl: (avatarUrl: string | null) => void
   clearAuth: () => void
 }
 
@@ -21,6 +24,7 @@ export const useAuthStore = create<AuthState>()(
       displayName: null,
       email: null,
       role: null,
+      avatarUrl: null,
       isAuthenticated: false,
       setAuth: (response) =>
         set({
@@ -29,8 +33,11 @@ export const useAuthStore = create<AuthState>()(
           displayName: response.displayName,
           email: response.email,
           role: response.role,
+          avatarUrl: response.avatarUrl ?? null,
           isAuthenticated: true,
         }),
+      setDisplayName: (displayName) => set({ displayName }),
+      setAvatarUrl: (avatarUrl) => set({ avatarUrl }),
       clearAuth: () =>
         set({
           token: null,
@@ -38,6 +45,7 @@ export const useAuthStore = create<AuthState>()(
           displayName: null,
           email: null,
           role: null,
+          avatarUrl: null,
           isAuthenticated: false,
         }),
     }),
@@ -45,7 +53,7 @@ export const useAuthStore = create<AuthState>()(
       name: 'mxkahoot-auth',
       partialize: (state) => ({ token: state.token, userId: state.userId,
         displayName: state.displayName, email: state.email, role: state.role,
-        isAuthenticated: state.isAuthenticated }),
+        avatarUrl: state.avatarUrl, isAuthenticated: state.isAuthenticated }),
     }
   )
 )

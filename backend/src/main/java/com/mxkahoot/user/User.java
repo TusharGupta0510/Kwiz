@@ -23,6 +23,11 @@ public class User extends BaseEntity {
     @Column(nullable = false)
     private boolean enabled = true;
 
+    // Profile picture: a preset avatar path (/avatars/av-N.svg) or an uploaded
+    // media URL. Null = fall back to the initial-letter avatar.
+    @Column(name = "avatar_url")
+    private String avatarUrl;
+
     protected User() {}
 
     public User(String email, String password, String displayName, Role role) {
@@ -49,4 +54,8 @@ public class User extends BaseEntity {
     public boolean isEnabled() { return enabled; }
 
     public void setEnabled(boolean enabled) { this.enabled = enabled; }
+
+    public String getAvatarUrl() { return avatarUrl; }
+
+    public void setAvatarUrl(String avatarUrl) { this.avatarUrl = avatarUrl; }
 }

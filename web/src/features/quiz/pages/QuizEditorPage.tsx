@@ -9,7 +9,7 @@ import QuestionFormMSQ from '../components/QuestionFormMSQ'
 import QuestionFormTrueFalse from '../components/QuestionFormTrueFalse'
 import Button from '@components/common/Button'
 import Spinner from '@components/common/Spinner'
-import type { Quiz } from '@types/quiz.types'
+import type { Quiz } from '@apptypes/quiz.types'
 
 export default function QuizEditorPage() {
   const { id } = useParams<{ id?: string }>()

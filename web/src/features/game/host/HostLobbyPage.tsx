@@ -3,7 +3,7 @@ import { useNavigate, useParams, useBlocker } from 'react-router-dom'
 import { apiClient } from '@services/api/axiosClient'
 import { ENDPOINTS } from '@services/api/endpoints'
 import { useGameStore } from '../gameSlice'
-import { subscribeToGameTopics, unsubscribeFromGameTopics } from '../gameSocket'
+import { subscribeToGameTopics, unsubscribeFromGameTopics, fetchLobbyRoster } from '../gameSocket'
 import { useWebSocket } from '@hooks/useWebSocket'
 import QrCodeDisplay from '@components/common/QrCodeDisplay'
 import Button from '@components/common/Button'
@@ -43,7 +43,11 @@ export default function HostLobbyPage() {
     if (stored) setSessionInfo(JSON.parse(stored))
 
     whenConnected()
-      .then(() => subscribeToGameTopics(sessionId))
+      .then(() => {
+        subscribeToGameTopics(sessionId)
+        // Reconcile any players who joined before we subscribed / on reconnect.
+        return fetchLobbyRoster(sessionId)
+      })
       .catch((e) => console.error('WS connect failed', e))
     return () => unsubscribeFromGameTopics(sessionId)
   }, [sessionId]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -80,8 +84,10 @@ export default function HostLobbyPage() {
         ) : (
           <div className="text-white/50 text-sm">Loading QR code...</div>
         )}
-        <Button size="lg" onClick={handleStart} loading={starting}>
-          Start Game ({lobbyPlayers.length} joined)
+        <Button size="lg" onClick={handleStart} loading={starting} disabled={lobbyPlayers.length === 0}>
+          {lobbyPlayers.length === 0
+            ? 'Waiting for players…'
+            : `Start Game (${lobbyPlayers.length} joined)`}
         </Button>
       </div>
 

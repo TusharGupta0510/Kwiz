@@ -1,32 +1,21 @@
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import { stompClient } from '@services/websocket/stompClient'
 import { useAuthStore } from '@app/store'
 
 export function useWebSocket(sessionId: string | null) {
   const token = useAuthStore((s) => s.token)
-  const connected = useRef(false)
-  const connectPromise = useRef<Promise<void> | null>(null)
 
   useEffect(() => {
     if (!sessionId) return
-    if (stompClient.connected) { connected.current = true; return }
-    if (connected.current) return
-
-    connectPromise.current = stompClient.connect(token ?? '').then(() => {
-      connected.current = true
-    })
-
-    return () => {
-      stompClient.disconnect()
-      connected.current = false
-      connectPromise.current = null
-    }
+    // Ensure a live connection. connect() is idempotent, so calling it from
+    // every game screen reuses the same socket. We intentionally DO NOT
+    // disconnect on unmount: navigating lobby → question → leaderboard must
+    // keep the same socket so in-flight broadcasts (e.g. the /question push
+    // fired the instant the host starts) are never dropped mid-transition.
+    stompClient.connect(token ?? '').catch((e) => console.error('WS connect failed', e))
   }, [sessionId, token])
 
-  const whenConnected = (): Promise<void> => {
-    if (stompClient.connected) return Promise.resolve()
-    return connectPromise.current ?? Promise.reject(new Error('WebSocket not initialised'))
-  }
+  const whenConnected = (): Promise<void> => stompClient.connect(token ?? '')
 
   const subscribe = <T>(destination: string, handler: (payload: T) => void) => {
     stompClient.subscribe<T>(destination, handler)
