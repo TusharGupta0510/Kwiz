@@ -16,9 +16,14 @@ WORKDIR /app
 # Run as a non-root user
 RUN addgroup -S app && adduser -S app -G app
 COPY --from=build /app/target/*.jar app.jar
+# The runtime runs as a non-root user, so prepare the local media directory.
+# It is intentionally only a demo fallback; managed free hosts use ephemeral disks.
+RUN mkdir -p /app/uploads && chown -R app:app /app
 USER app
 
 EXPOSE 8080
 # SPRING_PROFILES_ACTIVE, DB_URL, DB_USER, DB_PASS, REDIS_HOST, JWT_SECRET,
 # CORS_ORIGINS, ZIPKIN_URL are supplied at runtime via environment variables.
-ENTRYPOINT ["java", "-jar", "app.jar"]
+# Render (and most PaaS providers) assigns PORT dynamically.  Keep 8080 as the
+# local/Docker default while binding to the assigned port in hosted environments.
+ENTRYPOINT ["sh", "-c", "exec java -Dserver.port=${PORT:-8080} -jar app.jar"]
