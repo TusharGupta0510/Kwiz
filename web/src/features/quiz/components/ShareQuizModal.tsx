@@ -159,7 +159,7 @@ export default function ShareQuizModal({ quizId, quizTitle, open, onClose, ancho
         {/* mode toggle */}
         <div className="flex gap-2">
           {(['share', 'assign'] as const).map((m) => (
-            <button key={m} onClick={() => setTarget(ORG_WIDE) || setMode(m)}
+            <button key={m} onClick={() => { setTarget(ORG_WIDE); setMode(m) }}
               className={`px-3 py-1.5 text-sm rounded-lg font-medium capitalize ${
                 mode === m ? 'bg-brand-600 text-white' : 'bg-[color:var(--color-surface-2)] text-slate-300'}`}>
               {m}

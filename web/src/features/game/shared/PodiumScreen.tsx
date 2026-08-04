@@ -18,7 +18,7 @@ export default function PodiumScreen({ entries }: PodiumScreenProps) {
     <div className="flex flex-col items-center gap-8 py-8">
       <h2 className="text-3xl font-black text-white drop-shadow">Final Results</h2>
       <div className="flex items-end justify-center gap-3">
-        {display.map((entry, i) => {
+        {display.map((entry) => {
           const originalRank = top3.indexOf(entry)
           return (
             <div key={entry.playerId} className="flex flex-col items-center gap-2">
