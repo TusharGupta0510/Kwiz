@@ -17,6 +17,9 @@ public class QuestionStat implements Serializable {
     private int totalAnswers;      // how many players submitted an answer
     private int correctAnswers;    // how many were fully correct (exact-match)
     private List<OptionStat> options = new ArrayList<>();
+    // Per-player answer for this question (for the "who answered what" export).
+    // Only players who submitted appear here; absent players are "Not Answered".
+    private List<PlayerAnswer> playerAnswers = new ArrayList<>();
 
     public QuestionStat() {}
 
@@ -38,6 +41,30 @@ public class QuestionStat implements Serializable {
     public void setCorrectAnswers(int correctAnswers) { this.correctAnswers = correctAnswers; }
     public List<OptionStat> getOptions() { return options; }
     public void setOptions(List<OptionStat> options) { this.options = options; }
+    public List<PlayerAnswer> getPlayerAnswers() { return playerAnswers; }
+    public void setPlayerAnswers(List<PlayerAnswer> playerAnswers) { this.playerAnswers = playerAnswers; }
+
+    /** One player's answer to this question, for the per-player export. */
+    public static class PlayerAnswer implements Serializable {
+        private String playerId;
+        private String answerText;
+        private boolean correct;
+
+        public PlayerAnswer() {}
+
+        public PlayerAnswer(String playerId, String answerText, boolean correct) {
+            this.playerId = playerId;
+            this.answerText = answerText;
+            this.correct = correct;
+        }
+
+        public String getPlayerId() { return playerId; }
+        public void setPlayerId(String playerId) { this.playerId = playerId; }
+        public String getAnswerText() { return answerText; }
+        public void setAnswerText(String answerText) { this.answerText = answerText; }
+        public boolean isCorrect() { return correct; }
+        public void setCorrect(boolean correct) { this.correct = correct; }
+    }
 
     /** Per-option pick count within a question. */
     public static class OptionStat implements Serializable {

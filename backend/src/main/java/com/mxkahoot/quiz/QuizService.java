@@ -102,17 +102,34 @@ public class QuizService extends BaseService<Quiz, QuizRepository> {
     public void delete(UUID quizId, UUID requesterId) {
         var quiz = findById(quizId);
         assertOwner(quiz, requesterId);
+
+        int orgCount = (int) quizShareRepository.findByQuizId(quizId).stream()
+                .map(share -> share.getOrganization().getId())
+                .distinct()
+                .count();
+        if (orgCount > 0) {
+            throw new IllegalStateException(
+                    "This quiz is shared with " + orgCount + " organization" + (orgCount == 1 ? "" : "s")
+                            + ". Revoke organization access before deleting it.");
+        }
+
         repository.delete(quiz);
     }
 
     private void applyQuestions(Quiz quiz, QuizDto dto) {
         var position = new AtomicInteger(0);
         dto.questions().forEach(qDto -> {
+            if (qDto.type() != QuestionType.TEXT_ANSWER && qDto.options().isEmpty()) {
+                throw new IllegalArgumentException(
+                        "Question \"" + qDto.text() + "\" requires at least one answer option");
+            }
             var question = new Question(
                     quiz, qDto.text(), qDto.type(),
                     qDto.timeLimitSeconds(), position.getAndIncrement()
             );
             question.setMediaUrl(qDto.mediaUrl());
+            question.setPlaceholderText(qDto.placeholderText());
+            question.setCharacterLimit(qDto.characterLimit());
             addOptions(question, qDto);
             quiz.getQuestions().add(question);
         });

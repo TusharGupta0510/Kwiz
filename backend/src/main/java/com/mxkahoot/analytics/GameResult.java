@@ -15,10 +15,12 @@ public class GameResult extends BaseEntity {
     @Column(nullable = false, unique = true)
     private String sessionId;
 
-    @Column(nullable = false)
+    // Nullable: set to null if the quiz/host is later deleted. The game's own
+    // record (players, scores, questions) is preserved either way.
+    @Column
     private UUID quizId;
 
-    @Column(nullable = false)
+    @Column
     private UUID hostId;
 
     @Column(nullable = false)
@@ -34,6 +36,10 @@ public class GameResult extends BaseEntity {
     @OneToMany(mappedBy = "gameResult", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("questionIndex ASC")
     private List<QuestionResult> questionResults = new ArrayList<>();
+
+    @OneToMany(mappedBy = "gameResult", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("questionIndex ASC")
+    private List<PlayerQuestionAnswer> playerQuestionAnswers = new ArrayList<>();
 
     protected GameResult() {}
 
@@ -52,4 +58,5 @@ public class GameResult extends BaseEntity {
     public Instant getPlayedAt() { return playedAt; }
     public List<PlayerResult> getPlayerResults() { return playerResults; }
     public List<QuestionResult> getQuestionResults() { return questionResults; }
+    public List<PlayerQuestionAnswer> getPlayerQuestionAnswers() { return playerQuestionAnswers; }
 }

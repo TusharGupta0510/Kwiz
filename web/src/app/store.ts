@@ -50,7 +50,7 @@ export const useAuthStore = create<AuthState>()(
         }),
     }),
     {
-      name: 'mxkahoot-auth',
+      name: 'brainstorm-auth',
       partialize: (state) => ({ token: state.token, userId: state.userId,
         displayName: state.displayName, email: state.email, role: state.role,
         avatarUrl: state.avatarUrl, isAuthenticated: state.isAuthenticated }),

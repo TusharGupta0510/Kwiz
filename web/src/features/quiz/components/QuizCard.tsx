@@ -2,20 +2,27 @@ import { useNavigate } from 'react-router-dom'
 import type { Quiz } from '@apptypes/quiz.types'
 import Button from '@components/common/Button'
 import Icon from '@components/common/Icon'
+import Modal from '@components/common/Modal'
+import Spinner from '@components/common/Spinner'
 import { formatDate } from '@utils/formatters'
 import { quizApi } from '../quizApi'
+import { orgApi, type QuizShareDto } from '@features/organization/orgApi'
 import ShareQuizModal from './ShareQuizModal'
 import { useRef, useState } from 'react'
 
 interface QuizCardProps {
   quiz: Quiz
   onDelete?: () => void
+  deleting?: boolean
 }
 
-export default function QuizCard({ quiz, onDelete }: QuizCardProps) {
+export default function QuizCard({ quiz, onDelete, deleting }: QuizCardProps) {
   const navigate = useNavigate()
   const [launching, setLaunching] = useState(false)
   const [shareOpen, setShareOpen] = useState(false)
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
+  const [checkingShares, setCheckingShares] = useState(false)
+  const [blockingShares, setBlockingShares] = useState<QuizShareDto[] | null>(null)
   const shareBtnRef = useRef<HTMLButtonElement>(null)
   const cardRef = useRef<HTMLDivElement>(null)
 
@@ -30,6 +37,32 @@ export default function QuizCard({ quiz, onDelete }: QuizCardProps) {
       setLaunching(false)
     }
   }
+
+  // Shared-with-an-org quizzes can't be deleted until access is revoked (the
+  // backend enforces this too — this check just gives a clear message up
+  // front instead of a generic error after the fact).
+  const handleDeleteClick = async () => {
+    if (!quiz.id) return
+    setCheckingShares(true)
+    try {
+      const shares = await orgApi.getShares(quiz.id).then((r) => r.data.data)
+      if (shares.length > 0) {
+        setBlockingShares(shares)
+      } else {
+        setConfirmDeleteOpen(true)
+      }
+    } catch {
+      // If the share check itself fails, fall back to the normal confirm —
+      // the backend still enforces the rule and will surface its own error.
+      setConfirmDeleteOpen(true)
+    } finally {
+      setCheckingShares(false)
+    }
+  }
+
+  const orgNames = blockingShares
+    ? [...new Set(blockingShares.map((s) => s.orgName))]
+    : []
 
   return (
     <div ref={cardRef} className="card-interactive overflow-hidden group flex flex-col h-full">
@@ -73,9 +106,9 @@ export default function QuizCard({ quiz, onDelete }: QuizCardProps) {
             <Icon name="share" className="w-4 h-4" />
           </button>
           {onDelete && (
-            <button onClick={onDelete}
-              title="Delete" className="grid place-items-center w-9 h-9 rounded-xl text-slate-500 hover:bg-danger/10 hover:text-danger transition-colors">
-              &times;
+            <button onClick={handleDeleteClick} disabled={checkingShares}
+              title="Delete" className="grid place-items-center w-9 h-9 rounded-xl text-slate-500 hover:bg-danger/10 hover:text-danger transition-colors disabled:opacity-50">
+              {checkingShares ? <Spinner size="sm" /> : <>&times;</>}
             </button>
           )}
         </div>
@@ -91,6 +124,43 @@ export default function QuizCard({ quiz, onDelete }: QuizCardProps) {
           triggerRef={shareBtnRef}
         />
       )}
+
+      {/* Blocking: quiz is shared with one or more organizations */}
+      <Modal open={!!blockingShares} onClose={() => setBlockingShares(null)} title="Can't delete this quiz" size="sm">
+        <p className="text-sm text-slate-300 mb-2">
+          “{quiz.title}” is shared with {orgNames.length === 1 ? 'an organization' : `${orgNames.length} organizations`}:
+        </p>
+        <ul className="text-sm text-slate-300 list-disc list-inside mb-4">
+          {orgNames.map((name) => <li key={name}>{name}</li>)}
+        </ul>
+        <p className="text-sm text-slate-400 mb-5">
+          Revoke organization access from the Share panel before deleting this quiz.
+        </p>
+        <div className="flex justify-end">
+          <Button variant="ghost" onClick={() => setBlockingShares(null)}>Got it</Button>
+        </div>
+      </Modal>
+
+      <Modal open={confirmDeleteOpen} onClose={() => setConfirmDeleteOpen(false)} title="Delete quiz" size="sm">
+        {quiz.isPublic && (
+          <p className="text-sm text-amber-400 bg-amber-400/10 rounded-lg px-3 py-2 mb-3">
+            This is a public quiz — anyone can currently find and play it.
+          </p>
+        )}
+        <p className="text-sm text-slate-300 mb-5">
+          Delete “{quiz.title}”? This can't be undone.
+        </p>
+        <div className="flex gap-2 justify-end">
+          <Button variant="ghost" onClick={() => setConfirmDeleteOpen(false)}>Cancel</Button>
+          <Button
+            variant="danger"
+            loading={deleting}
+            onClick={() => { setConfirmDeleteOpen(false); onDelete?.() }}
+          >
+            Delete
+          </Button>
+        </div>
+      </Modal>
     </div>
   )
 }

@@ -9,6 +9,7 @@ import StatTile from '@components/common/StatTile'
 import { SkeletonCard } from '@components/common/Skeleton'
 import PageWrapper from '@components/layout/PageWrapper'
 import { useAuthStore } from '@app/store'
+import type { ProblemDetail } from '@apptypes/api.types'
 
 export default function QuizListPage() {
   const navigate = useNavigate()
@@ -24,6 +25,9 @@ export default function QuizListPage() {
     mutationFn: (id: string) => quizApi.delete(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['quizzes', 'my'] }),
   })
+  const deleteError = deleteMutation.isError
+    ? (deleteMutation.error as unknown as ProblemDetail)?.detail ?? 'Failed to delete quiz'
+    : null
 
   const quizzes = data?.content ?? []
   const totalQuestions = quizzes.reduce((n, q) => n + (q.questionCount ?? 0), 0)
@@ -62,6 +66,10 @@ export default function QuizListPage() {
         <h2 className="text-xl font-bold font-display">Your quizzes</h2>
       </div>
 
+      {deleteError && (
+        <p className="text-sm text-danger bg-danger/10 rounded-lg px-3 py-2 mb-4">{deleteError}</p>
+      )}
+
       {/* Loading skeletons */}
       {isLoading && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -83,7 +91,11 @@ export default function QuizListPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {quizzes.map((quiz, i) => (
           <div key={quiz.id} className="animate-in" style={{ animationDelay: `${i * 40}ms` }}>
-            <QuizCard quiz={quiz} onDelete={() => quiz.id && deleteMutation.mutate(quiz.id)} />
+            <QuizCard
+              quiz={quiz}
+              onDelete={() => quiz.id && deleteMutation.mutate(quiz.id)}
+              deleting={deleteMutation.isPending && deleteMutation.variables === quiz.id}
+            />
           </div>
         ))}
       </div>

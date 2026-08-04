@@ -33,6 +33,9 @@ export interface QuestionBroadcast {
   mediaUrl?: string
   timeLimitSeconds: number
   options: OptionBroadcast[]
+  /** TEXT_ANSWER-only; undefined for option-based types. */
+  placeholderText?: string
+  characterLimit?: number
 }
 
 export interface AnswerResult {

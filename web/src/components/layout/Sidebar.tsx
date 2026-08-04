@@ -7,7 +7,7 @@ import type { Role } from '@apptypes/user.types'
 const navItems: { to: string; label: string; icon: IconName; roles: Role[] }[] = [
   { to: '/quizzes',       label: 'My Quizzes',    icon: 'quizzes',  roles: ['CREATOR','ORG_ADMIN','SUPER_ADMIN'] },
   { to: '/discover',      label: 'Discover',      icon: 'discover', roles: ['CREATOR','ORG_ADMIN','SUPER_ADMIN'] },
-  { to: '/join',          label: 'Join Game',     icon: 'join',     roles: ['PLAYER','CREATOR','ORG_ADMIN','SUPER_ADMIN'] },
+  { to: '/join',          label: 'Join Quiz',     icon: 'join',     roles: ['PLAYER','CREATOR','ORG_ADMIN','SUPER_ADMIN'] },
   { to: '/reports',       label: 'Reports',       icon: 'reports',  roles: ['CREATOR','ORG_ADMIN','SUPER_ADMIN'] },
   { to: '/organizations', label: 'Organizations', icon: 'orgs',     roles: ['PLAYER','CREATOR','ORG_ADMIN','SUPER_ADMIN'] },
   { to: '/admin',         label: 'Admin',         icon: 'admin',    roles: ['SUPER_ADMIN'] },

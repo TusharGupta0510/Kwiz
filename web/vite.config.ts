@@ -14,6 +14,7 @@ export default defineConfig({
       '@apptypes': resolve(__dirname, 'src/types'),
       '@utils': resolve(__dirname, 'src/utils'),
       '@app': resolve(__dirname, 'src/app'),
+      '@assets': resolve(__dirname, 'src/assets'),
     },
   },
   server: {

@@ -14,6 +14,9 @@ public interface QuizAssignmentRepository extends JpaRepository<QuizAssignment, 
 
     List<QuizAssignment> findByGroupId(UUID groupId);
 
+    // Who this quiz is assigned to (for the admin Quiz Details page).
+    List<QuizAssignment> findByQuizId(UUID quizId);
+
     // Quizzes assigned to the user directly, or to any group they belong to.
     @Query("""
             SELECT DISTINCT a.quiz FROM QuizAssignment a

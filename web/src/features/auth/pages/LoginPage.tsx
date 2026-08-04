@@ -30,7 +30,7 @@ export default function LoginPage() {
           </p>
           <div className="mt-5 pt-4 border-t border-[color:var(--color-hairline)] text-center">
             <Link to="/join" className="text-sm accent-text font-semibold hover:underline">
-              Join a game without an account →
+              Join a quiz without an account →
             </Link>
           </div>
         </div>

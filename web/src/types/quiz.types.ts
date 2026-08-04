@@ -1,4 +1,4 @@
-export type QuestionType = 'MCQ' | 'MSQ' | 'TRUE_FALSE'
+export type QuestionType = 'MCQ' | 'MSQ' | 'TRUE_FALSE' | 'TEXT_ANSWER'
 
 export interface AnswerOption {
   id: string
@@ -15,6 +15,9 @@ export interface Question {
   timeLimitSeconds: number
   position: number
   options: AnswerOption[]
+  /** TEXT_ANSWER-only; undefined/ignored for option-based types. */
+  placeholderText?: string
+  characterLimit?: number
 }
 
 export interface Quiz {

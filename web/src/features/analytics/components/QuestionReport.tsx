@@ -11,7 +11,7 @@ const INCORRECT = '#ef4444'
 const OPTION_COLORS = ['#e21b3c', '#1368ce', '#26890c', '#ffa602', '#7c3aed', '#0ea5e9']
 
 export default function QuestionReport({ question }: QuestionReportProps) {
-  const { correctAnswers, incorrectAnswers, totalAnswers, accuracyPercent, options } = question
+  const { correctAnswers, incorrectAnswers, totalAnswers, accuracyPercent, options, textResponses } = question
 
   const pieData = [
     { name: 'Correct', value: correctAnswers, fill: CORRECT },
@@ -19,6 +19,37 @@ export default function QuestionReport({ question }: QuestionReportProps) {
   ].filter((d) => d.value > 0)
 
   const maxPicks = Math.max(1, ...options.map((o) => o.pickCount))
+
+  // TEXT_ANSWER questions have no options — nothing to build a correct/incorrect
+  // pie or per-option distribution from. Not auto-scored, so show responses
+  // instead of a misleading 0%-correct badge.
+  if (options.length === 0) {
+    return (
+      <div className="bg-[color:var(--color-surface)] rounded-2xl border border-slate-700 p-5">
+        <div className="flex items-start justify-between gap-4 mb-4">
+          <h3 className="font-bold text-slate-100">
+            <span className="text-slate-500 mr-2">Q{question.questionIndex + 1}</span>
+            {question.questionText || 'Untitled question'}
+          </h3>
+          <span className="shrink-0 text-xs font-bold px-2 py-1 rounded-full bg-brand-500/15 text-brand-300">
+            Text answer
+          </span>
+        </div>
+        {textResponses.length === 0 ? (
+          <p className="text-sm text-slate-500 text-center py-8">No responses submitted</p>
+        ) : (
+          <div className="flex flex-col gap-2">
+            {textResponses.map((r) => (
+              <div key={r.playerId} className="flex items-start gap-3 rounded-xl bg-[color:var(--color-surface-2)] px-3 py-2">
+                <span className="text-sm font-semibold text-slate-200 shrink-0">{r.nickname}</span>
+                <span className="text-sm text-slate-400">{r.answerText || <em className="text-slate-600">Not answered</em>}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div className="bg-[color:var(--color-surface)] rounded-2xl border border-slate-700 p-5">

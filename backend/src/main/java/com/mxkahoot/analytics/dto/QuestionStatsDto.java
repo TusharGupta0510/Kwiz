@@ -9,11 +9,20 @@ public record QuestionStatsDto(
         int correctAnswers,
         int incorrectAnswers,
         double accuracyPercent,
-        List<OptionStatDto> options
+        List<OptionStatDto> options,
+        // Populated for TEXT_ANSWER questions (no options to aggregate over);
+        // empty for MCQ/MSQ/TRUE_FALSE.
+        List<TextResponseDto> textResponses
 ) {
     public record OptionStatDto(
             String text,
             boolean correct,
             int pickCount
+    ) {}
+
+    public record TextResponseDto(
+            String playerId,
+            String nickname,
+            String answerText
     ) {}
 }

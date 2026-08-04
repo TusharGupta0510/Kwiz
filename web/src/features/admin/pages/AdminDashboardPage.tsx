@@ -1,16 +1,22 @@
 import LiveMetricsDashboard from '../components/LiveMetricsDashboard'
 import UserManagementTable from '../components/UserManagementTable'
+import GameManagementTable from '../components/GameManagementTable'
+import OrganizationManagementTable from '../components/OrganizationManagementTable'
+import QuizManagementTable from '../components/QuizManagementTable'
 import ContentModerationPanel from '../components/ContentModerationPanel'
 import PageWrapper from '@components/layout/PageWrapper'
 import { useState } from 'react'
 import clsx from 'clsx'
 
-type Tab = 'metrics' | 'users' | 'content'
+type Tab = 'metrics' | 'users' | 'games' | 'organizations' | 'quizzes' | 'content'
 
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'metrics', label: 'Live Metrics' },
-  { id: 'users',   label: 'Users' },
-  { id: 'content', label: 'Content Moderation' },
+  { id: 'metrics',       label: 'Live Metrics' },
+  { id: 'users',         label: 'Users' },
+  { id: 'games',         label: 'Games' },
+  { id: 'organizations', label: 'Organizations' },
+  { id: 'quizzes',       label: 'Quizzes' },
+  { id: 'content',       label: 'Content Moderation' },
 ]
 
 export default function AdminDashboardPage() {
@@ -35,9 +41,12 @@ export default function AdminDashboardPage() {
         ))}
       </div>
 
-      {tab === 'metrics' && <LiveMetricsDashboard />}
-      {tab === 'users'   && <UserManagementTable />}
-      {tab === 'content' && <ContentModerationPanel />}
+      {tab === 'metrics'       && <LiveMetricsDashboard />}
+      {tab === 'users'         && <UserManagementTable />}
+      {tab === 'games'         && <GameManagementTable />}
+      {tab === 'organizations' && <OrganizationManagementTable />}
+      {tab === 'quizzes'       && <QuizManagementTable />}
+      {tab === 'content'       && <ContentModerationPanel />}
     </PageWrapper>
   )
 }

@@ -21,7 +21,8 @@
       "@services/*": ["src/services/*"],
       "@apptypes/*": ["src/types/*"],
       "@utils/*": ["src/utils/*"],
-      "@app/*": ["src/app/*"]
+      "@app/*": ["src/app/*"],
+      "@assets/*": ["src/assets/*"]
     }
   },
   "include": ["src"],

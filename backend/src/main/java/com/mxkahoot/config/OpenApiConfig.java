@@ -17,7 +17,7 @@ public class OpenApiConfig {
 
         return new OpenAPI()
                 .info(new Info()
-                        .title("MxKahoot API")
+                        .title("BrainStorm API")
                         .description("Real-time quiz platform API")
                         .version("v1"))
                 .addSecurityItem(new SecurityRequirement().addList(securitySchemeName))

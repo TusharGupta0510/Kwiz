@@ -7,6 +7,7 @@ import QuestionList from '../components/QuestionList'
 import QuestionFormMCQ from '../components/QuestionFormMCQ'
 import QuestionFormMSQ from '../components/QuestionFormMSQ'
 import QuestionFormTrueFalse from '../components/QuestionFormTrueFalse'
+import QuestionFormTextAnswer from '../components/QuestionFormTextAnswer'
 import Button from '@components/common/Button'
 import Spinner from '@components/common/Spinner'
 import type { Quiz } from '@apptypes/quiz.types'
@@ -115,10 +116,25 @@ export default function QuizEditorPage() {
                 ['MCQ', 'Multiple Choice'],
                 ['MSQ', 'Multiple Select'],
                 ['TRUE_FALSE', 'True / False'],
+                ['TEXT_ANSWER', 'Text Answer'],
               ] as const).map(([type, label]) => (
                 <button
                   key={type}
-                  onClick={() => updateQuestion(activeQuestionIndex!, { ...activeQuestion, type })}
+                  onClick={() => updateQuestion(activeQuestionIndex!, {
+                    ...activeQuestion,
+                    type,
+                    // TEXT_ANSWER has no options — clear them (the backend rejects a
+                    // TEXT_ANSWER question carrying stale options). Switching back to
+                    // an option-based type from an empty list seeds blank options so
+                    // the form isn't left with zero, which those types require.
+                    options: type === 'TEXT_ANSWER'
+                      ? []
+                      : activeQuestion.options.length > 0
+                        ? activeQuestion.options
+                        : [0, 1, 2, 3].map((position) => (
+                            { id: undefined as unknown as string, text: '', correct: false, position }
+                          )),
+                  })}
                   className={`px-3 py-1.5 text-sm rounded-lg font-medium transition-colors ${
                     activeQuestion.type === type
                       ? 'bg-brand-600 text-white'
@@ -137,6 +153,11 @@ export default function QuizEditorPage() {
               />
             ) : activeQuestion.type === 'MSQ' ? (
               <QuestionFormMSQ
+                question={activeQuestion}
+                onChange={(q) => updateQuestion(activeQuestionIndex!, q)}
+              />
+            ) : activeQuestion.type === 'TEXT_ANSWER' ? (
+              <QuestionFormTextAnswer
                 question={activeQuestion}
                 onChange={(q) => updateQuestion(activeQuestionIndex!, q)}
               />

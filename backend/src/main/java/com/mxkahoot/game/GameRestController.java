@@ -50,10 +50,19 @@ public class GameRestController extends BaseController {
     public ResponseEntity<ApiResponse<JoinGameResponse>> join(
             @Valid @RequestBody JoinGameRequest request,
             @AuthenticationPrincipal UserPrincipal principal) {
-        String playerId = principal != null
-                ? principal.getId().toString()
-                : "guest-" + java.util.UUID.randomUUID();
-        return ok(gameSessionService.joinSession(request, playerId));
+        String playerId;
+        String email;
+        if (principal != null) {
+            playerId = principal.getId().toString();
+            email = principal.getUsername(); // account email; ignore any email in the request
+        } else {
+            if (request.email() == null || request.email().isBlank()) {
+                throw new IllegalArgumentException("Email is required to join as a guest");
+            }
+            playerId = "guest-" + java.util.UUID.randomUUID();
+            email = request.email();
+        }
+        return ok(gameSessionService.joinSession(request, playerId, email));
     }
 
     @PostMapping("/start")

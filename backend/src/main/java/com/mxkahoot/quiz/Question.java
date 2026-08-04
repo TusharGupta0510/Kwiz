@@ -29,6 +29,10 @@ public class Question extends BaseEntity {
     @Column(nullable = false)
     private int position;
 
+    // TEXT_ANSWER-only configuration; null/unused for option-based types.
+    private String placeholderText;
+    private Integer characterLimit;
+
     @OneToMany(mappedBy = "question", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("position ASC")
     private List<AnswerOption> options = new ArrayList<>();
@@ -60,5 +64,9 @@ public class Question extends BaseEntity {
     public void setTimeLimitSeconds(int timeLimitSeconds) { this.timeLimitSeconds = timeLimitSeconds; }
     public int getPosition() { return position; }
     public void setPosition(int position) { this.position = position; }
+    public String getPlaceholderText() { return placeholderText; }
+    public void setPlaceholderText(String placeholderText) { this.placeholderText = placeholderText; }
+    public Integer getCharacterLimit() { return characterLimit; }
+    public void setCharacterLimit(Integer characterLimit) { this.characterLimit = characterLimit; }
     public List<AnswerOption> getOptions() { return options; }
 }

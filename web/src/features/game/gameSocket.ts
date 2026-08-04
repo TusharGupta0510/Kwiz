@@ -69,9 +69,9 @@ export function unsubscribeFromGameTopics(sessionId: string) {
   topics.forEach((t) => stompClient.unsubscribe(t))
 }
 
-export function sendAnswer(sessionId: string, selectedOptionIds: string[]) {
+export function sendAnswer(sessionId: string, selectedOptionIds: string[], answerText?: string) {
   const { playerId } = useGameStore.getState()
-  stompClient.publish('/app/game/answer', { sessionId, selectedOptionIds, playerId })
+  stompClient.publish('/app/game/answer', { sessionId, selectedOptionIds, answerText, playerId })
 }
 
 /**

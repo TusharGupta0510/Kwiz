@@ -8,6 +8,7 @@ import com.mxkahoot.game.GameFinishedEvent;
 import com.mxkahoot.game.model.GameSession;
 import com.mxkahoot.game.model.PlayerSession;
 import com.mxkahoot.quiz.QuizService;
+import com.mxkahoot.user.UserService;
 import io.micrometer.observation.annotation.Observed;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,8 +24,10 @@ import java.io.IOException;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional(readOnly = true)
@@ -34,12 +37,14 @@ public class AnalyticsService extends BaseService<GameResult, GameResultReposito
     private static final Logger log = LoggerFactory.getLogger(AnalyticsService.class);
 
     private final QuizService quizService;
+    private final UserService userService;
     private final ExportService exportService;
 
     public AnalyticsService(GameResultRepository repository, @Lazy QuizService quizService,
-                            ExportService exportService) {
+                            UserService userService, ExportService exportService) {
         super(repository);
         this.quizService = quizService;
+        this.userService = userService;
         this.exportService = exportService;
     }
 
@@ -92,7 +97,7 @@ public class AnalyticsService extends BaseService<GameResult, GameResultReposito
                 .filter(PlayerSession::isConnected)
                 .sorted(Comparator.comparingLong(PlayerSession::getTotalScore).reversed())
                 .forEach(p -> result.getPlayerResults().add(new PlayerResult(
-                        result, p.getPlayerId(), p.getNickname(),
+                        result, p.getPlayerId(), p.getNickname(), p.getEmail(),
                         p.getTotalScore(), rank.getAndIncrement(), p.getQuestionsAnswered()
                 )));
 
@@ -104,23 +109,45 @@ public class AnalyticsService extends BaseService<GameResult, GameResultReposito
                     qr, os.getText(), os.isCorrect(), os.getPickCount(), qr.getOptionResults().size()
             )));
             result.getQuestionResults().add(qr);
+
+            // Per-player answer for this question (who-answered-what export).
+            qs.getPlayerAnswers().forEach(pa -> result.getPlayerQuestionAnswers().add(
+                    new PlayerQuestionAnswer(result, qs.getQuestionIndex(), pa.getPlayerId(),
+                            pa.getAnswerText(), pa.isCorrect())
+            ));
         });
 
         repository.save(result);
         log.info("Analytics persisted for session {}", session.getId());
     }
 
+    private static final String DELETED_QUIZ_LABEL = "Quiz Deleted";
+    private static final String DELETED_USER_LABEL = "Deleted User";
+
     private GameSummaryDto toSummary(GameResult result) {
-        String quizTitle = "";
-        try {
-            quizTitle = quizService.findById(result.getQuizId()).getTitle();
-        } catch (Exception ignored) {}
+        String quizTitle = DELETED_QUIZ_LABEL;
+        if (result.getQuizId() != null) {
+            try {
+                quizTitle = quizService.findById(result.getQuizId()).getTitle();
+            } catch (Exception ignored) {}
+        }
+
+        String hostDisplayName = DELETED_USER_LABEL;
+        if (result.getHostId() != null) {
+            try {
+                hostDisplayName = userService.findById(result.getHostId()).getDisplayName();
+            } catch (Exception ignored) {}
+        }
 
         List<PodiumDto> podium = result.getPlayerResults().stream()
                 .limit(3)
                 .map(p -> new PodiumDto(p.getRank(), p.getPlayerId(), p.getNickname(),
                         p.getTotalScore(), p.getQuestionsAnswered()))
                 .toList();
+
+        Map<String, String> nicknameByPlayerId = result.getPlayerResults().stream()
+                .collect(Collectors.toMap(PlayerResult::getPlayerId, PlayerResult::getNickname,
+                        (existing, replacement) -> existing));
 
         List<QuestionStatsDto> questions = result.getQuestionResults().stream()
                 .map(q -> {
@@ -131,13 +158,23 @@ public class AnalyticsService extends BaseService<GameResult, GameResultReposito
                             .map(o -> new QuestionStatsDto.OptionStatDto(
                                     o.getText(), o.isCorrect(), o.getPickCount()))
                             .toList();
+                    // Free-text responses for this question, if any were recorded
+                    // (TEXT_ANSWER questions only — option-based types have none here).
+                    var textResponses = result.getPlayerQuestionAnswers().stream()
+                            .filter(a -> a.getQuestionIndex() == q.getQuestionIndex())
+                            .map(a -> new QuestionStatsDto.TextResponseDto(a.getPlayerId(),
+                                    nicknameByPlayerId.getOrDefault(a.getPlayerId(), a.getPlayerId()),
+                                    a.getAnswerText()))
+                            .toList();
                     return new QuestionStatsDto(q.getQuestionIndex(), q.getQuestionText(),
-                            q.getTotalAnswers(), q.getCorrectAnswers(), incorrect, accuracy, options);
+                            q.getTotalAnswers(), q.getCorrectAnswers(), incorrect, accuracy, options,
+                            textResponses);
                 })
                 .toList();
 
         return new GameSummaryDto(result.getId(), result.getSessionId(), result.getQuizId(),
-                quizTitle, result.getPlayerCount(), result.getPlayedAt(), podium, questions);
+                quizTitle, result.getHostId(), hostDisplayName,
+                result.getPlayerCount(), result.getPlayedAt(), podium, questions);
     }
 
     @Override

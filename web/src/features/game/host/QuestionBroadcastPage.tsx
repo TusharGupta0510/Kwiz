@@ -92,27 +92,31 @@ export default function QuestionBroadcastPage() {
           {currentQuestion.text}
         </h2>
 
-        {/* Options grid */}
-        <div className="grid grid-cols-2 gap-3 w-full max-w-3xl">
-          {currentQuestion.options.map((option, i) => {
-            const isCorrect = correctOptionIds.includes(option.id)
-            return (
-              <div
-                key={option.id}
-                className={clsx(
-                  'rounded-2xl px-4 py-3 flex items-center gap-3 transition-all',
-                  OPTION_COLORS[i % 4],
-                  isRevealing && !isCorrect && 'opacity-40',
-                  isRevealing && isCorrect && 'ring-4 ring-white scale-105'
-                )}
-              >
-                <span className="text-white text-xl shrink-0">{SHAPES[i % 4]}</span>
-                <span className="text-white font-bold text-sm leading-snug">{option.text}</span>
-                {isRevealing && isCorrect && <span className="ml-auto text-white text-xl">✓</span>}
-              </div>
-            )
-          })}
-        </div>
+        {/* TEXT_ANSWER has no options — players are typing a free-text response */}
+        {currentQuestion.type === 'TEXT_ANSWER' ? (
+          <p className="text-slate-400 text-sm">Players are typing their answers…</p>
+        ) : (
+          <div className="grid grid-cols-2 gap-3 w-full max-w-3xl">
+            {currentQuestion.options.map((option, i) => {
+              const isCorrect = correctOptionIds.includes(option.id)
+              return (
+                <div
+                  key={option.id}
+                  className={clsx(
+                    'rounded-2xl px-4 py-3 flex items-center gap-3 transition-all',
+                    OPTION_COLORS[i % 4],
+                    isRevealing && !isCorrect && 'opacity-40',
+                    isRevealing && isCorrect && 'ring-4 ring-white scale-105'
+                  )}
+                >
+                  <span className="text-white text-xl shrink-0">{SHAPES[i % 4]}</span>
+                  <span className="text-white font-bold text-sm leading-snug">{option.text}</span>
+                  {isRevealing && isCorrect && <span className="ml-auto text-white text-xl">✓</span>}
+                </div>
+              )
+            })}
+          </div>
+        )}
 
         {isRevealing && (
           <Button size="lg" onClick={handleNext}>

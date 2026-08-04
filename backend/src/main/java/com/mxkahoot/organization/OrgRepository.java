@@ -20,4 +20,9 @@ public interface OrgRepository extends JpaRepository<Organization, UUID> {
     // Orgs the user belongs to (as owner or invited member) — via the membership join.
     @Query("SELECT m.organization FROM OrgMembership m WHERE m.user.id = :userId")
     Page<Organization> findByMemberUserId(@Param("userId") UUID userId, Pageable pageable);
+
+    // Admin search across ALL organizations (unlike findByOwnerId/findByMemberUserId,
+    // which are scoped to one user) — optional case-insensitive name match.
+    @Query("SELECT o FROM Organization o WHERE :search IS NULL OR LOWER(o.name) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%'))")
+    Page<Organization> search(@Param("search") String search, Pageable pageable);
 }

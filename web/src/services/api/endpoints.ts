@@ -66,5 +66,12 @@ export const ENDPOINTS = {
     disableUser: (id: string) => `/admin/users/${id}/disable`,
     deleteQuiz: (id: string) => `/admin/quiz/${id}`,
     metrics: '/admin/metrics',
+    games: '/admin/games',
+    organizations: '/admin/organizations',
+    quizzes: '/admin/quizzes',
+    userDetail: (id: string) => `/admin/users/${id}`,
+    orgDetail: (id: string) => `/admin/organizations/${id}`,
+    groupDetail: (id: string) => `/admin/groups/${id}`,
+    quizDetail: (id: string) => `/admin/quizzes/${id}`,
   },
 } as const

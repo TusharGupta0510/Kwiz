@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import clsx from 'clsx'
 import { useGameStore } from '../gameSlice'
@@ -19,6 +19,7 @@ export default function AnswerPage() {
   const navigate = useNavigate()
   const { currentQuestion, selectedOptionIds, submitted, answerResult, gameState, correctOptionIds, toggleOption, markSubmitted } = useGameStore()
   const { whenConnected } = useWebSocket(sessionId ?? null)
+  const [textAnswer, setTextAnswer] = useState('')
 
   useEffect(() => {
     if (!sessionId) return
@@ -27,6 +28,12 @@ export default function AnswerPage() {
       .catch((e) => console.error('WS connect failed', e))
     return () => unsubscribeFromGameTopics(sessionId)
   }, [sessionId]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Clear the text input when a new question broadcasts (mirrors gameSlice's
+  // reset of selectedOptionIds/submitted in setCurrentQuestion).
+  useEffect(() => {
+    setTextAnswer('')
+  }, [currentQuestion?.questionIndex])
 
   useEffect(() => {
     if (gameState === 'FINISHED') navigate(`/game/${sessionId}/result`, { replace: true })
@@ -73,11 +80,18 @@ export default function AnswerPage() {
   if (!currentQuestion) return null
 
   const isMulti = currentQuestion.type === 'MSQ'
+  const isTextAnswer = currentQuestion.type === 'TEXT_ANSWER'
 
   const submit = (ids: string[]) => {
     if (submitted || ids.length === 0) return
     markSubmitted()
     sendAnswer(sessionId!, ids)
+  }
+
+  const submitText = (text: string) => {
+    if (submitted || text.trim().length === 0) return
+    markSubmitted()
+    sendAnswer(sessionId!, [], text)
   }
 
   const handleOptionTap = (optionId: string) => {
@@ -147,40 +161,70 @@ export default function AnswerPage() {
         </div>
       )}
 
-      {/* Answer grid */}
-      <div className="flex-1 grid grid-cols-2 gap-3 p-4 mt-auto">
-        {currentQuestion.options.map((option, i) => (
-          <button
-            key={option.id}
-            onClick={() => handleOptionTap(option.id)}
-            disabled={submitted}
-            className={clsx(
-              'rounded-2xl p-4 flex flex-col items-center justify-center gap-2 transition-all font-bold text-white text-sm min-h-[100px]',
-              getOptionStyle(option.id, i)
-            )}
-          >
-            <span className="text-2xl">{OPTION_COLORS[i % 4].shape}</span>
-            <span className="text-center leading-tight">{option.text}</span>
-          </button>
-        ))}
-      </div>
-
-      {/* MSQ needs an explicit submit — players may pick more than one */}
-      {isMulti && !submitted && !isRevealing && (
-        <div className="p-4 pt-0">
-          <button
-            onClick={() => submit(selectedOptionIds)}
-            disabled={selectedOptionIds.length === 0}
-            className="w-full rounded-2xl py-4 font-black text-white bg-brand-600 hover:bg-brand-700 disabled:bg-gray-600 disabled:opacity-60 transition-colors"
-          >
-            Submit{selectedOptionIds.length > 0 ? ` (${selectedOptionIds.length} selected)` : ''}
-          </button>
-          <p className="text-center text-slate-400 text-xs mt-2">Select all that apply</p>
+      {/* Text input — TEXT_ANSWER has no options to render a grid for */}
+      {isTextAnswer ? (
+        <div className="flex-1 flex flex-col p-4 mt-auto gap-3">
+          <textarea
+            className="w-full flex-1 min-h-[120px] bg-gray-800 text-white rounded-2xl p-4 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-brand-400 disabled:opacity-60"
+            placeholder={currentQuestion.placeholderText || 'Type your answer…'}
+            maxLength={currentQuestion.characterLimit}
+            value={textAnswer}
+            onChange={(e) => setTextAnswer(e.target.value)}
+            disabled={submitted || isRevealing}
+          />
+          {currentQuestion.characterLimit && (
+            <p className="text-right text-xs text-slate-500">
+              {textAnswer.length} / {currentQuestion.characterLimit}
+            </p>
+          )}
+          {!submitted && !isRevealing && (
+            <button
+              onClick={() => submitText(textAnswer)}
+              disabled={textAnswer.trim().length === 0}
+              className="w-full rounded-2xl py-4 font-black text-white bg-brand-600 hover:bg-brand-700 disabled:bg-gray-600 disabled:opacity-60 transition-colors"
+            >
+              Submit answer
+            </button>
+          )}
         </div>
-      )}
+      ) : (
+        <>
+          {/* Answer grid */}
+          <div className="flex-1 grid grid-cols-2 gap-3 p-4 mt-auto">
+            {currentQuestion.options.map((option, i) => (
+              <button
+                key={option.id}
+                onClick={() => handleOptionTap(option.id)}
+                disabled={submitted}
+                className={clsx(
+                  'rounded-2xl p-4 flex flex-col items-center justify-center gap-2 transition-all font-bold text-white text-sm min-h-[100px]',
+                  getOptionStyle(option.id, i)
+                )}
+              >
+                <span className="text-2xl">{OPTION_COLORS[i % 4].shape}</span>
+                <span className="text-center leading-tight">{option.text}</span>
+              </button>
+            ))}
+          </div>
 
-      {!isMulti && !submitted && !isRevealing && (
-        <p className="text-center text-slate-400 text-sm pb-4">Tap an answer</p>
+          {/* MSQ needs an explicit submit — players may pick more than one */}
+          {isMulti && !submitted && !isRevealing && (
+            <div className="p-4 pt-0">
+              <button
+                onClick={() => submit(selectedOptionIds)}
+                disabled={selectedOptionIds.length === 0}
+                className="w-full rounded-2xl py-4 font-black text-white bg-brand-600 hover:bg-brand-700 disabled:bg-gray-600 disabled:opacity-60 transition-colors"
+              >
+                Submit{selectedOptionIds.length > 0 ? ` (${selectedOptionIds.length} selected)` : ''}
+              </button>
+              <p className="text-center text-slate-400 text-xs mt-2">Select all that apply</p>
+            </div>
+          )}
+
+          {!isMulti && !submitted && !isRevealing && (
+            <p className="text-center text-slate-400 text-sm pb-4">Tap an answer</p>
+          )}
+        </>
       )}
     </div>
   )

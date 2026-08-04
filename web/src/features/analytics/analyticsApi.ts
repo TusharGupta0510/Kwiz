@@ -16,6 +16,12 @@ export interface OptionStat {
   pickCount: number
 }
 
+export interface TextResponse {
+  playerId: string
+  nickname: string
+  answerText: string
+}
+
 export interface QuestionStat {
   questionIndex: number
   questionText: string
@@ -24,6 +30,8 @@ export interface QuestionStat {
   incorrectAnswers: number
   accuracyPercent: number
   options: OptionStat[]
+  /** Populated for TEXT_ANSWER questions only (options is empty for those). */
+  textResponses: TextResponse[]
 }
 
 export interface GameSummary {
@@ -31,6 +39,8 @@ export interface GameSummary {
   sessionId: string
   quizId: string
   quizTitle: string
+  hostId: string
+  hostDisplayName: string
   playerCount: number
   playedAt: string
   podium: PodiumEntry[]

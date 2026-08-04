@@ -11,6 +11,7 @@ import com.mxkahoot.game.model.PlayerSession;
 import com.mxkahoot.game.model.QuestionStat;
 import com.mxkahoot.quiz.AnswerOption;
 import com.mxkahoot.quiz.Question;
+import com.mxkahoot.quiz.QuestionType;
 import com.mxkahoot.quiz.QuizService;
 import io.micrometer.observation.annotation.Observed;
 import org.slf4j.Logger;
@@ -84,7 +85,7 @@ public class GameSessionService {
         return sessionRepository.save(session);
     }
 
-    public JoinGameResponse joinSession(JoinGameRequest request, String playerId) {
+    public JoinGameResponse joinSession(JoinGameRequest request, String playerId, String email) {
         // Resolve the PIN to a sessionId first (read-only, no lock needed),
         // then take that session's lock for the actual read-modify-write.
         String sessionId = findByPin(request.pin()).getId();
@@ -99,7 +100,7 @@ public class GameSessionService {
                 throw new IllegalStateException("Already joined this session");
             }
 
-            var player = new PlayerSession(playerId, request.nickname());
+            var player = new PlayerSession(playerId, request.nickname(), email);
             session.addPlayer(player);
             sessionRepository.save(session);
 
@@ -143,19 +144,33 @@ public class GameSessionService {
 
             long elapsedMs = System.currentTimeMillis() - session.getQuestionStartedAtMs();
 
-            // Exact-match, all-or-nothing across all question types (MCQ / MSQ / TRUE_FALSE):
-            // the selected set must equal the set of correct options exactly.
-            var selectedIds = Set.copyOf(request.selectedOptionIds());
-            var correctIds = question.getOptions().stream()
-                    .filter(AnswerOption::isCorrect)
-                    .map(o -> o.getId().toString())
-                    .collect(Collectors.toSet());
-            boolean correct = selectedIds.equals(correctIds);
-
-            long points = scoringService.calculate(correct, elapsedMs, question.getTimeLimitSeconds());
-
-            var submission = new AnswerSubmission(playerId, request.selectedOptionIds(),
-                    System.currentTimeMillis());
+            boolean correct;
+            long points;
+            AnswerSubmission submission;
+            if (question.getType() == QuestionType.TEXT_ANSWER) {
+                // Not auto-scored — no AnswerOptions to match against. Always 0 points
+                // today; the stored answerText is what a future manual/AI-assisted
+                // scoring pass would read and update via a separate endpoint (no
+                // schema change needed — PlayerQuestionAnswer.answerText already
+                // exists and this correct/pointsAwarded pair is designed to be
+                // revisable after the fact).
+                correct = false;
+                points = 0L;
+                submission = new AnswerSubmission(playerId, List.of(), System.currentTimeMillis());
+                submission.setAnswerText(request.answerText());
+            } else {
+                // Exact-match, all-or-nothing (MCQ / MSQ / TRUE_FALSE): the selected
+                // set must equal the set of correct options exactly.
+                var selectedIds = Set.copyOf(request.selectedOptionIds());
+                var correctIds = question.getOptions().stream()
+                        .filter(AnswerOption::isCorrect)
+                        .map(o -> o.getId().toString())
+                        .collect(Collectors.toSet());
+                correct = selectedIds.equals(correctIds);
+                points = scoringService.calculate(correct, elapsedMs, question.getTimeLimitSeconds());
+                submission = new AnswerSubmission(playerId, request.selectedOptionIds(),
+                        System.currentTimeMillis());
+            }
             submission.setCorrect(correct);
             submission.setPointsAwarded(points);
             session.recordSubmission(submission);
@@ -318,7 +333,9 @@ public class GameSessionService {
                 q.getOptions().stream()
                         .map(o -> new QuestionBroadcast.OptionBroadcast(
                                 o.getId().toString(), o.getText(), o.getPosition()))
-                        .toList()
+                        .toList(),
+                q.getPlaceholderText(),
+                q.getCharacterLimit()
         );
     }
 
@@ -348,6 +365,25 @@ public class GameSessionService {
                                     && s.getSelectedOptionIds().contains(optId))
                             .count();
                     return new QuestionStat.OptionStat(optId, o.getText(), o.isCorrect(), picks);
+                })
+                .toList());
+
+        // Per-player answer text (joined option text, for MSQ multi-selects) — for
+        // the "who answered what" export. Players who never submitted are absent
+        // here; the export renders them as "Not Answered".
+        var optionTextById = question.getOptions().stream()
+                .collect(Collectors.toMap(o -> o.getId().toString(), AnswerOption::getText));
+        stat.setPlayerAnswers(submissions.stream()
+                .map(s -> {
+                    // TEXT_ANSWER submissions carry their answer directly (no options
+                    // to join against); option-based types derive it from picks.
+                    String answerText = s.getAnswerText() != null ? s.getAnswerText()
+                            : s.getSelectedOptionIds() == null ? ""
+                            : s.getSelectedOptionIds().stream()
+                                    .map(optionTextById::get)
+                                    .filter(java.util.Objects::nonNull)
+                                    .collect(Collectors.joining(", "));
+                    return new QuestionStat.PlayerAnswer(s.getPlayerId(), answerText, s.isCorrect());
                 })
                 .toList());
 

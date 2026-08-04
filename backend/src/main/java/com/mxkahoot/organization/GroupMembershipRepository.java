@@ -16,4 +16,7 @@ public interface GroupMembershipRepository extends JpaRepository<GroupMembership
 
     // All group memberships for a user within a given org (for "my groups" + report scoping).
     List<GroupMembership> findByUserIdAndGroupOrganizationId(UUID userId, UUID orgId);
+
+    // All group memberships for a user across every org (for the admin User Details page).
+    List<GroupMembership> findByUserId(UUID userId);
 }

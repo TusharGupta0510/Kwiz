@@ -22,6 +22,10 @@ const JoinOrgPage       = lazy(() => import('@features/organization/pages/JoinOr
 const ReportsListPage   = lazy(() => import('@features/analytics/pages/ReportsListPage'))
 const GameSummaryPage   = lazy(() => import('@features/analytics/pages/GameSummaryPage'))
 const AdminDashboardPage = lazy(() => import('@features/admin/pages/AdminDashboardPage'))
+const AdminUserDetailPage = lazy(() => import('@features/admin/pages/AdminUserDetailPage'))
+const AdminOrgDetailPage = lazy(() => import('@features/admin/pages/AdminOrgDetailPage'))
+const AdminGroupDetailPage = lazy(() => import('@features/admin/pages/AdminGroupDetailPage'))
+const AdminQuizDetailPage = lazy(() => import('@features/admin/pages/AdminQuizDetailPage'))
 const ProfilePage       = lazy(() => import('@features/user/pages/ProfilePage'))
 
 function AuthGuard({ children }: { children: React.ReactNode }) {
@@ -75,6 +79,10 @@ export const router = createBrowserRouter([
     element: <AuthGuard><AdminGuard><AppShell /></AdminGuard></AuthGuard>,
     children: [
       { path: '/admin', element: wrap(<AdminDashboardPage />) },
+      { path: '/admin/users/:id', element: wrap(<AdminUserDetailPage />) },
+      { path: '/admin/organizations/:id', element: wrap(<AdminOrgDetailPage />) },
+      { path: '/admin/groups/:id', element: wrap(<AdminGroupDetailPage />) },
+      { path: '/admin/quizzes/:id', element: wrap(<AdminQuizDetailPage />) },
     ],
   },
 

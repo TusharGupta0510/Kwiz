@@ -1,4 +1,4 @@
-import { useParams } from 'react-router-dom'
+import { useParams, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { analyticsApi } from '../analyticsApi'
 import QuestionBreakdown from '../components/QuestionBreakdown'
@@ -9,9 +9,11 @@ import PageWrapper from '@components/layout/PageWrapper'
 import Spinner from '@components/common/Spinner'
 import { formatDateTime } from '@utils/formatters'
 import type { LeaderboardEntry } from '@apptypes/game.types'
+import { useAuthStore } from '@app/store'
 
 export default function GameSummaryPage() {
   const { id } = useParams<{ id: string }>()
+  const isAdmin = useAuthStore((s) => s.role === 'SUPER_ADMIN')
 
   const { data: summary, isLoading } = useQuery({
     queryKey: ['analytics', id],
@@ -43,9 +45,21 @@ export default function GameSummaryPage() {
         {/* Header */}
         <div className="flex items-start justify-between mb-6">
           <div>
-            <h1 className="text-2xl font-black text-slate-100">{summary.quizTitle}</h1>
+            {isAdmin ? (
+              <Link to={`/admin/quizzes/${summary.quizId}`} className="text-2xl font-black text-slate-100 hover:underline hover:text-brand-300">
+                {summary.quizTitle}
+              </Link>
+            ) : (
+              <h1 className="text-2xl font-black text-slate-100">{summary.quizTitle}</h1>
+            )}
             <p className="text-slate-400 text-sm mt-1">
-              {summary.playerCount} players · {formatDateTime(summary.playedAt)}
+              Hosted by{' '}
+              {isAdmin ? (
+                <Link to={`/admin/users/${summary.hostId}`} className="hover:underline hover:text-brand-300">
+                  {summary.hostDisplayName}
+                </Link>
+              ) : summary.hostDisplayName}
+              {' · '}{summary.playerCount} players · {formatDateTime(summary.playedAt)}
             </p>
           </div>
           <ExportButton resultId={summary.id} />
