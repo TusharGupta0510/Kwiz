@@ -16,9 +16,12 @@ WORKDIR /app
 # Run as a non-root user
 RUN addgroup -S app && adduser -S app -G app
 COPY --from=build /app/target/*.jar app.jar
+RUN mkdir -p /app/uploads && chown -R app:app /app
 USER app
 
 EXPOSE 8080
 # SPRING_PROFILES_ACTIVE, DB_URL, DB_USER, DB_PASS, REDIS_HOST, JWT_SECRET,
 # CORS_ORIGINS, ZIPKIN_URL are supplied at runtime via environment variables.
-ENTRYPOINT ["java", "-jar", "app.jar"]
+# PaaS hosts (e.g. Render) assign the listen port dynamically via $PORT; default
+# to 8080 for local/Docker Compose use where the port is fixed.
+ENTRYPOINT ["sh", "-c", "exec java -Dserver.port=${PORT:-8080} -jar app.jar"]

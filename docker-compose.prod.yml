@@ -47,9 +47,12 @@ services:
       DB_PASS: ${DB_PASS:?set DB_PASS in .env}
       REDIS_HOST: redis
       REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      REDIS_SSL_ENABLED: ${REDIS_SSL_ENABLED:-false}
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env (min 32 chars)}
       # Comma-separated origins the browser will use to reach the frontend.
       CORS_ORIGINS: ${CORS_ORIGINS:?set CORS_ORIGINS in .env}
+      MEDIA_BASE_URL: ${MEDIA_BASE_URL:-http://localhost:8080/media}
       # Tracing is optional in a demo; point at a collector or leave default.
       ZIPKIN_URL: ${ZIPKIN_URL:-http://localhost:9411/api/v2/spans}
       MANAGEMENT_ZIPKIN_TRACING_ENDPOINT: ${ZIPKIN_URL:-http://localhost:9411/api/v2/spans}
