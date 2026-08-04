@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef, useCallback, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useGameStore } from '../gameSlice'
 import { subscribeToGameTopics, unsubscribeFromGameTopics } from '../gameSocket'
@@ -14,6 +14,8 @@ export default function LeaderboardPage() {
   const navigate = useNavigate()
   const { leaderboard, gameState, reset } = useGameStore()
   const { whenConnected } = useWebSocket(sessionId ?? null)
+  const advancing = useRef(false)
+  const [isAdvancing, setIsAdvancing] = useState(false)
 
   useEffect(() => {
     if (!sessionId) return
@@ -30,9 +32,17 @@ export default function LeaderboardPage() {
 
   const isFinished = leaderboard.length > 0 && gameState === 'FINISHED'
 
-  const handleNext = async () => {
-    await apiClient.post(`${ENDPOINTS.game.next}?sessionId=${sessionId}`)
-  }
+  const handleNext = useCallback(async () => {
+    if (advancing.current) return
+    advancing.current = true
+    setIsAdvancing(true)
+    try {
+      await apiClient.post(`${ENDPOINTS.game.next}?sessionId=${sessionId}`)
+    } finally {
+      advancing.current = false
+      setIsAdvancing(false)
+    }
+  }, [sessionId])
 
   const handleFinish = () => {
     reset()
@@ -74,7 +84,7 @@ export default function LeaderboardPage() {
             Back to quizzes
           </Button>
         ) : (
-          <Button size="lg" onClick={handleNext}>
+          <Button size="lg" onClick={handleNext} loading={isAdvancing}>
             Next Question →
           </Button>
         )}
